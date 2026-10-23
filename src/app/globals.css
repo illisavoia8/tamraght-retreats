@@ -1,0 +1,182 @@
+@import "tailwindcss";
+
+:root {
+  --fuchsia: #e5007d;
+  --fuchsia-deep: #b80063;
+  --orange: #ff7900;
+  --peach: #ffc49a;
+  --peach-light: #fff0e5;
+  --warm: #fffcf9;
+  --ink: #38232e;
+  --muted: #6b4a56;
+  --line: #f0d0b8;
+  --card: #ffffff;
+  --page: #fffcf9;
+  --hero-overlay: rgba(56, 35, 46, 0.22);
+  --success: #2e7d4f;
+  --error: #c62828;
+  --warning: #c45c00;
+
+  /* Compatibility aliases — old class names pick up the new identity */
+  --violet: var(--fuchsia);
+  --violet-deep: var(--fuchsia-deep);
+  --lilac: var(--peach);
+  --lilac-soft: var(--peach-light);
+  --aqua: var(--warm);
+  --turquoise: var(--orange);
+  --emerald: var(--orange);
+  --cream: var(--peach-light);
+  --paper: var(--warm);
+  --salmon: var(--peach);
+  --terracotta: var(--error);
+  --terracotta-deep: var(--fuchsia-deep);
+  --coral: var(--orange);
+  --stone: var(--muted);
+  --sand: var(--peach);
+  --sand-deep: var(--line);
+  --atlantic: var(--fuchsia);
+  --atlantic-deep: var(--fuchsia-deep);
+  --olive: var(--success);
+  --argan: var(--success);
+  --foam: var(--card);
+}
+
+@theme inline {
+  --color-fuchsia: var(--fuchsia);
+  --color-fuchsia-deep: var(--fuchsia-deep);
+  --color-orange: var(--orange);
+  --color-peach: var(--peach);
+  --color-peach-light: var(--peach-light);
+  --color-warm: var(--warm);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-card: var(--card);
+  --color-page: var(--page);
+  --color-success: var(--success);
+  --color-error: var(--error);
+  --color-warning: var(--warning);
+  --color-violet: var(--violet);
+  --color-violet-deep: var(--violet-deep);
+  --color-lilac: var(--lilac);
+  --color-lilac-soft: var(--lilac-soft);
+  --color-aqua: var(--aqua);
+  --color-turquoise: var(--turquoise);
+  --color-emerald: var(--emerald);
+  --color-cream: var(--cream);
+  --color-paper: var(--paper);
+  --color-salmon: var(--salmon);
+  --color-terracotta: var(--terracotta);
+  --color-terracotta-deep: var(--terracotta-deep);
+  --color-coral: var(--coral);
+  --color-stone: var(--stone);
+  --color-sand: var(--sand);
+  --color-sand-deep: var(--sand-deep);
+  --color-atlantic: var(--atlantic);
+  --color-atlantic-deep: var(--atlantic-deep);
+  --color-olive: var(--olive);
+  --color-argan: var(--argan);
+  --color-foam: var(--foam);
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-serif: var(--font-serif);
+  --font-script: var(--font-script);
+  --font-signature: var(--font-signature);
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--page);
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-weight: 400;
+}
+
+::selection {
+  background: var(--orange);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--fuchsia-deep);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.font-serif {
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+}
+
+.font-script {
+  font-family: var(--font-script), cursive;
+  font-weight: 700;
+}
+
+.font-signature {
+  font-family: var(--font-signature), cursive;
+  font-weight: 400;
+}
+
+nav,
+button,
+.btn,
+input,
+textarea,
+select {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+}
+
+.prose-retreat h2 {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--fuchsia);
+  font-size: 1.6rem;
+  margin: 1.6rem 0 0.6rem;
+}
+
+.prose-retreat p {
+  line-height: 1.7;
+  color: var(--muted);
+  margin-bottom: 0.9rem;
+}
+
+.prose-retreat ul {
+  list-style: disc;
+  padding-left: 1.2rem;
+  color: var(--muted);
+  display: grid;
+  gap: 0.35rem;
+}
+
+.panel-lilac {
+  background: var(--peach);
+  color: var(--ink);
+}
+
+.panel-aqua {
+  background: var(--warm);
+  color: var(--ink);
+}
+
+.panel-card {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.panel-fuchsia {
+  background: var(--fuchsia);
+  color: #fff;
+}

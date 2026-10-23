@@ -1,0 +1,165 @@
+{
+  "meta": {
+    "title": "Tamraght Retreats — Find your retreat in Tamraght",
+    "description": "A specialised marketplace for retreats in Tamraght. Discover surf, yoga, wellness and more — or list your own retreat."
+  },
+  "nav": {
+    "explore": "Explore retreats",
+    "list": "List your retreat",
+    "how": "How it works",
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "account": "Account",
+    "host": "Host dashboard",
+    "admin": "Admin",
+    "signOut": "Sign out"
+  },
+  "hero": {
+    "title": "Find your retreat in Tamraght.",
+    "subtitle": "A calm Atlantic village. Independent organizers. One place to discover, compare and book retreats — without the noise of a generic travel site.",
+    "primary": "Explore Retreats",
+    "secondary": "List Your Retreat"
+  },
+  "search": {
+    "dates": "Dates",
+    "type": "Retreat type",
+    "guests": "Guests",
+    "anyType": "Any type",
+    "submit": "Search"
+  },
+  "featured": {
+    "eyebrow": "Featured",
+    "title": "Retreats worth arriving for",
+    "empty": "The first retreats are being prepared. Organizers can already apply to list."
+  },
+  "categories": {
+    "eyebrow": "Explore by category",
+    "title": "What kind of week do you need?"
+  },
+  "why": {
+    "eyebrow": "The place",
+    "title": "Why Tamraght?",
+    "body": "Tamraght sits between the High Atlas and the Atlantic. Mornings can start in the water; afternoons slow down in the argan hills. It is small enough to feel held, and open enough for serious practice — surf, yoga, stillness, or something in between."
+  },
+  "how": {
+    "eyebrow": "For guests",
+    "title": "How it works",
+    "steps": [
+      {
+        "title": "Discover",
+        "body": "Browse retreats by dates, practice and pace. Every listing has a dedicated page with programme, inclusions and the organizer behind it."
+      },
+      {
+        "title": "Book",
+        "body": "Contact us by email to check availability and book. Once availability is confirmed, you’ll receive instructions to pay 20% of the total to Tamraght Retreats (this holds the reservation after we verify the credit) and 80% directly to the organizer, due 30 days before the start — or both immediately if you book within 30 days. Both amounts are included in the displayed total."
+      },
+      {
+        "title": "Experience",
+        "body": "Arrive knowing what is included, who is hosting, and how to reach them through the platform."
+      }
+    ]
+  },
+  "organizers": {
+    "eyebrow": "For retreat organizers",
+    "title": "Hosting a retreat in Tamraght?",
+    "body": "List your retreat and reach travellers who are already looking for a retreat — not a hotel, not a generic holiday. A listing publication fee may apply. Guests contact us to book. They pay 20% to Tamraght Retreats to hold the reservation after verification, and 80% directly to you (due 30 days before start, or immediately if within 30 days). The 20% is the commission — we do not invoice you a second 20%.",
+    "cta": "Become an Organizer"
+  },
+  "upcoming": {
+    "eyebrow": "Calendar",
+    "title": "Upcoming retreats",
+    "empty": "No published dates yet. Check back shortly, or list the first one."
+  },
+  "trust": {
+    "eyebrow": "Trust",
+    "title": "Booked with a clear record",
+    "items": [
+      {
+        "title": "Independent marketplace",
+        "body": "Organizers publish their own retreats. You see who is hosting before you request a place."
+      },
+      {
+        "title": "A clear commercial record",
+        "body": "The price you see is the total. There is no extra guest fee. 20% to Tamraght Retreats and 80% to the organizer are both included in that total."
+      },
+      {
+        "title": "A booking you can find again",
+        "body": "Every reservation has a unique reference, visible in your account and the organizer dashboard."
+      }
+    ]
+  },
+  "newsletter": {
+    "title": "New retreats, quietly.",
+    "body": "A short note when something worth taking time for is published. No generic travel noise.",
+    "placeholder": "Email address",
+    "submit": "Subscribe",
+    "success": "You are on the list.",
+    "error": "That email could not be added. Try again."
+  },
+  "footer": {
+    "tagline": "A retreat marketplace for Tamraght.",
+    "explore": "Explore",
+    "hosts": "Organizers",
+    "legal": "Legal",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "cookies": "Cookies",
+    "copyright": "Tamraght Retreats"
+  },
+  "auth": {
+    "signInTitle": "Welcome back",
+    "signInBody": "Sign in to manage bookings and saved retreats.",
+    "signUpTitle": "Create your account",
+    "signUpBody": "Guests and organizers start here. You can apply to host after you verify your email.",
+    "name": "Full name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 10 characters.",
+    "submitSignIn": "Sign in",
+    "submitSignUp": "Create account",
+    "noAccount": "No account yet?",
+    "hasAccount": "Already have an account?",
+    "verifyTitle": "Check your email",
+    "verifyBody": "We sent a verification link. In local development the link is also printed in the server console.",
+    "forgot": "Forgot password?",
+    "resetTitle": "Reset password",
+    "resetBody": "Enter your email and we will send a reset link.",
+    "resetSubmit": "Send reset link",
+    "resetSent": "If an account exists, a reset link is on its way."
+  },
+  "account": {
+    "title": "Your account",
+    "upcoming": "Upcoming retreats",
+    "previous": "Previous retreats",
+    "favorites": "Favorites",
+    "messages": "Messages",
+    "personal": "Personal information",
+    "settings": "Settings",
+    "emptyBookings": "You have no bookings yet.",
+    "emptyFavorites": "Saved retreats will appear here."
+  },
+  "host": {
+    "title": "Host workspace",
+    "pending": "Organizer tools open in the next phase. Create an account and we will invite you to complete your profile when onboarding is ready."
+  },
+  "admin": {
+    "title": "Administration",
+    "denied": "You do not have access to this area."
+  },
+  "retreats": {
+    "title": "Explore retreats",
+    "empty": "No published retreats yet. The catalogue will fill as organizers are approved.",
+    "filtersSoon": "Date, price and practice filters are designed into the data model and will arrive with the marketplace phase."
+  },
+  "legal": {
+    "privacyTitle": "Privacy policy",
+    "termsTitle": "Terms of use",
+    "cookiesTitle": "Cookie policy",
+    "operatorNote": "Where the law requires it, the operating company will be identified on this page, on invoices, and in payment correspondence. This site is an independent brand."
+  },
+  "become": {
+    "title": "Become an organizer",
+    "body": "Create an account, then complete a professional profile. Editorial approval is separate from any listing publication fee. Guests pay 20% to Tamraght Retreats and 80% directly to you. The 20% is the commission — we do not invoice a second 20%. The verified 20% holds the reservation; the 80% is due 30 days before start, or both immediately if confirmation is within 30 days.",
+    "cta": "Create an account"
+  }
+}

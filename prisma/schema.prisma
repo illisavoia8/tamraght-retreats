@@ -1,0 +1,1519 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Auth (Better Auth required models + platform fields)
+// Admin cannot be self-assigned: isAdmin is not an input field.
+// ---------------------------------------------------------------------------
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+model User {
+  id            String     @id
+  name          String
+  email         String     @unique
+  emailVerified Boolean    @default(false)
+  image         String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  status        UserStatus @default(ACTIVE)
+  locale        String     @default("en")
+  isAdmin       Boolean    @default(false)
+  isDemo        Boolean    @default(false)
+
+  sessions                   Session[]
+  accounts                   Account[]
+  guestProfile               GuestProfile?
+  organizerProfile           OrganizerProfile?
+  application                OrganizerApplication?
+  bookings                   Booking[]                 @relation("GuestBookings")
+  favorites                  Favorite[]
+  notifications              Notification[]
+  sentMessages               Message[]                 @relation("MessageSender")
+  auditLogs                  AuditLog[]
+  newsletter                 NewsletterSubscriber?
+  recordedCommissionPayments CommissionPayment[]
+  recordedPayments           Payment[]                 @relation("PaymentRecorder")
+  enquiries                  Enquiry[]
+  contactMessages            ContactMessage[]
+  reviewedApplications       OrganizerApplication[]    @relation("ApplicationReviewer")
+  reviewedRetreats           Retreat[]                 @relation("RetreatReviewer")
+  reviewedRevisions          RetreatRevision[]         @relation("RevisionReviewer")
+  moderatedReviews           Review[]                  @relation("ReviewModerator")
+  journalPosts               JournalPost[]
+  emailDispatches            EmailDispatch[]
+  recordedTransfers          Transfer[]                @relation("TransferRecorder")
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+model GuestProfile {
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName         String?
+  lastName          String?
+  phone             String?
+  nationality       String?
+  dateOfBirth       DateTime?
+  newsletterConsent Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@map("guest_profiles")
+}
+
+enum OrganizerStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum ApplicationStatus {
+  DRAFT
+  SUBMITTED
+  NEEDS_INFO
+  APPROVED
+  REJECTED
+}
+
+model OrganizerProfile {
+  id             String          @id @default(cuid())
+  userId         String          @unique
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slug           String          @unique
+  displayName    String
+  brandName      String?
+  bio            String?
+  experience     String?
+  languages      String[]
+  specialties    String[]
+  website        String?
+  instagram      String?
+  locationLabel  String?
+  profileImageId String?
+  logoImageId    String?
+  status         OrganizerStatus @default(DRAFT)
+  isDemo         Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  commercialAgreementVersion         String?
+  commercialAgreementAcceptedAt      DateTime?
+  commercialAgreementAcceptedByUserId String?
+  commercialAgreementAcceptedByName  String?
+
+  legalProfile           OrganizerLegalProfile?
+  payoutProfile          OrganizerPayoutProfile?
+  onboarding             OrganizerOnboarding?
+  application            OrganizerApplication?
+  retreats               Retreat[]
+  bookings               Booking[]
+  commissions            Commission[]
+  conversations          Conversation[]
+  enquiries              Enquiry[]
+  documents              OrganizerDocument[]
+  commissionOverride     OrganizerCommissionOverride?
+  listingFeeOverride     OrganizerListingFeeOverride?
+  listingPublications    ListingPublication[]
+  transfers              Transfer[]
+  statements             Statement[]
+
+  @@index([status])
+  @@map("organizer_profiles")
+}
+
+model OrganizerLegalProfile {
+  id           String           @id @default(cuid())
+  organizerId  String           @unique
+  organizer    OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  legalName    String?
+  ice          String?
+  rc           String?
+  taxId        String?
+  addressLine1 String?
+  city         String?
+  country      String           @default("MA")
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@map("organizer_legal_profiles")
+}
+
+model OrganizerPayoutProfile {
+  id                               String           @id @default(cuid())
+  organizerId                      String           @unique
+  organizer                        OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  method                           String           @default("CONNECTED_ACCOUNT")
+  revolutIdentifier                String?
+  accountHolder                    String?
+  iban                             String?
+  bic                              String?
+  instructions                     String?
+  connectedAccountId               String?
+  chargesEnabled                   Boolean          @default(false)
+  payoutsEnabled                   Boolean          @default(false)
+  detailsSubmitted                 Boolean          @default(false)
+  onboardingStatus                 String           @default("NOT_STARTED")
+  financialOnboardingCompletedAt   DateTime?
+  payoutScheduleNote               String?
+  createdAt                        DateTime         @default(now())
+  updatedAt                        DateTime         @updatedAt
+
+  @@map("organizer_payout_profiles")
+}
+
+model OrganizerOnboarding {
+  id             String           @id @default(cuid())
+  organizerId    String           @unique
+  organizer      OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  currentStep    Int              @default(1)
+  completedSteps Int[]
+  submittedAt    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@map("organizer_onboarding")
+}
+
+model OrganizerCommissionOverride {
+  id          String           @id @default(cuid())
+  organizerId String           @unique
+  organizer   OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  ratePercent Decimal?         @db.Decimal(5, 2)
+  reason      String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@map("organizer_commission_overrides")
+}
+
+model OrganizerListingFeeOverride {
+  id               String           @id @default(cuid())
+  organizerId      String           @unique
+  organizer        OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  amountCents      Int?
+  currency         String?
+  publicationDays  Int?
+  exempt           Boolean          @default(false)
+  reason           String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@map("organizer_listing_fee_overrides")
+}
+
+model OrganizerApplication {
+  id                 String            @id @default(cuid())
+  userId             String            @unique
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizerId        String?           @unique
+  organizer          OrganizerProfile? @relation(fields: [organizerId], references: [id], onDelete: SetNull)
+  status             ApplicationStatus @default(DRAFT)
+  contactName        String
+  organizationName   String
+  email              String
+  phone              String?
+  location           String?
+  legalName          String?
+  ice                String?
+  rc                 String?
+  taxId              String?
+  website            String?
+  instagram          String?
+  facebook           String?
+  presentation       String?
+  relevantExperience String?
+  acceptedTermsAt    DateTime?
+  adminNote          String?
+  applicantReply     String?
+  submittedAt        DateTime?
+  reviewedAt         DateTime?
+  reviewedById       String?
+  reviewedBy         User?             @relation("ApplicationReviewer", fields: [reviewedById], references: [id])
+  isDemo             Boolean           @default(false)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  documents          OrganizerDocument[]
+
+  @@index([status])
+  @@map("organizer_applications")
+}
+
+enum DocumentVisibility {
+  PRIVATE
+  PUBLIC
+}
+
+model OrganizerDocument {
+  id            String                @id @default(cuid())
+  applicationId String?
+  application   OrganizerApplication? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  organizerId   String?
+  organizer     OrganizerProfile?     @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  storageKey    String
+  originalName  String
+  mimeType      String
+  sizeBytes     Int
+  visibility    DocumentVisibility    @default(PRIVATE)
+  createdAt     DateTime              @default(now())
+
+  @@map("organizer_documents")
+}
+
+// ---------------------------------------------------------------------------
+// Retreats
+// ---------------------------------------------------------------------------
+
+enum RetreatStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  CHANGES_REQUESTED
+  PUBLISHED
+  SUSPENDED
+  ARCHIVED
+}
+
+enum EditionStatus {
+  SCHEDULED
+  SOLD_OUT
+  CANCELLED
+  COMPLETED
+}
+
+enum ImageRole {
+  COVER
+  GALLERY
+  PROFILE
+  LOGO
+  TEACHER
+  HERO
+}
+
+enum ExperienceLevel {
+  ALL_LEVELS
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum MealPlan {
+  NONE
+  BREAKFAST
+  HALF_BOARD
+  FULL_BOARD
+}
+
+enum RoomStyle {
+  SHARED
+  PRIVATE
+  MIXED
+}
+
+enum CancellationType {
+  FLEXIBLE
+  MODERATE
+  STRICT
+  CUSTOM
+}
+
+enum PriceBasis {
+  PER_PERSON
+  PER_ROOM
+}
+
+enum BookingMode {
+  INSTANT
+  REQUEST
+}
+
+enum PaymentScheduleKind {
+  FULL
+  DEPOSIT_BALANCE
+}
+
+model RetreatCategory {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  description String?
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  retreats    Retreat[]
+
+  @@map("retreat_categories")
+}
+
+model InventoryGroup {
+  id          String           @id @default(cuid())
+  organizerId String
+  name        String
+  remainingSpots Int
+  totalSpots  Int
+  editions    RetreatEdition[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@map("inventory_groups")
+}
+
+model Retreat {
+  id                   String           @id @default(cuid())
+  organizerId          String
+  organizer            OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Restrict)
+  categoryId           String?
+  category             RetreatCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  slug                 String           @unique
+  title                String
+  shortDescription     String?
+  fullDescription      String?
+  audience             String?
+  locationLabel        String           @default("Tamraght, Morocco")
+  venueName            String?
+  geoLat               Decimal?         @db.Decimal(9, 6)
+  geoLng               Decimal?         @db.Decimal(9, 6)
+  languages            String[]
+  level                ExperienceLevel  @default(ALL_LEVELS)
+  mealPlan             MealPlan         @default(FULL_BOARD)
+  roomStyle            RoomStyle        @default(MIXED)
+  transferIncluded     Boolean          @default(false)
+  transferNotes        String?
+  arrivalNotes         String?
+  cancellationType     CancellationType @default(FLEXIBLE)
+  conditions           String?
+  priceBasis           PriceBasis       @default(PER_PERSON)
+  occupancyNotes       String?
+  status               RetreatStatus    @default(DRAFT)
+  wizardStep           Int              @default(1)
+  cancellationPolicyId String?
+  cancellationPolicy   CancellationPolicy? @relation(fields: [cancellationPolicyId], references: [id])
+  isFeatured           Boolean          @default(false)
+  isDemo               Boolean          @default(false)
+  isListed             Boolean          @default(false)
+  editorialApproved    Boolean          @default(false)
+  animalTourism        Boolean          @default(false)
+  publishedAt          DateTime?
+  submittedAt          DateTime?
+  reviewNotes          String?
+  reviewedAt           DateTime?
+  reviewedById         String?
+  reviewedBy           User?            @relation("RetreatReviewer", fields: [reviewedById], references: [id])
+  liveSnapshot         Json?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  bookingMode              BookingMode          @default(REQUEST)
+  paymentSchedule          PaymentScheduleKind  @default(FULL)
+  depositPercent           Decimal?             @db.Decimal(5, 2)
+  balanceDueDaysBefore     Int?
+  requestPayByHours        Int                  @default(48)
+  instantPayByHours        Int                  @default(24)
+  commissionRatePercent    Decimal?             @db.Decimal(5, 2)
+  extrasCommissionable     Boolean              @default(true)
+  discountsCommissionable  Boolean              @default(true)
+  taxesCommissionable      Boolean              @default(false)
+  guestFeeEnabled          Boolean?
+  listingFeeExempt         Boolean              @default(false)
+  listingFeeExemptReason   String?
+  publicationDays          Int?
+  autoRenew                Boolean              @default(false)
+  commissionAcceptedAt     DateTime?
+  commissionAcceptedByName String?
+  twoSharePathEnabled      Boolean   @default(false)
+  commercialAgreementVersion String?
+
+  pubCategoryId        String?
+  pubMinPriceCents     Int?
+  pubDurationDays      Int?
+  pubLevel             ExperienceLevel?
+  pubLanguages         String[]         @default([])
+  pubMealPlan          MealPlan?
+  pubRoomStyle         RoomStyle?
+  pubTransferIncluded  Boolean?
+  pubCancellationType  CancellationType?
+
+  editions             RetreatEdition[]
+  images               RetreatImage[]
+  inclusions           RetreatInclusion[]
+  exclusions           RetreatExclusion[]
+  programDays          RetreatProgramDay[]
+  faqs                 RetreatFaq[]
+  highlights           RetreatHighlight[]
+  amenities            RetreatAmenity[]
+  rooms                RetreatRoom[]
+  meals                RetreatMeal[]
+  teachers             RetreatTeacher[]
+  extras               RetreatExtra[]
+  documents            RetreatDocument[]
+  revisions            RetreatRevision[]
+  bookings             Booking[]
+  favorites            Favorite[]
+  reviews              Review[]
+  enquiries            Enquiry[]
+  listingPublications  ListingPublication[]
+
+  @@index([status, isListed, isFeatured])
+  @@index([organizerId])
+  @@index([categoryId])
+  @@index([isListed, pubCategoryId])
+  @@map("retreats")
+}
+
+model RetreatRevision {
+  id            String     @id @default(cuid())
+  retreatId     String
+  retreat       Retreat    @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  version       Int
+  snapshot      Json
+  status        String     @default("PENDING")
+  notes         String?
+  organizerNote String?
+  submittedAt   DateTime   @default(now())
+  reviewedAt    DateTime?
+  reviewedById  String?
+  reviewedBy    User?      @relation("RevisionReviewer", fields: [reviewedById], references: [id])
+
+  @@unique([retreatId, version])
+  @@index([retreatId, status])
+  @@map("retreat_revisions")
+}
+
+model RetreatEdition {
+  id               String          @id @default(cuid())
+  retreatId        String
+  retreat          Retreat         @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  inventoryGroupId String?
+  inventoryGroup   InventoryGroup? @relation(fields: [inventoryGroupId], references: [id], onDelete: SetNull)
+  name             String?
+  startDate        DateTime        @db.Date
+  endDate          DateTime        @db.Date
+  days             Int
+  nights           Int
+  checkInNotes     String?
+  checkOutNotes    String?
+  totalSpots       Int
+  remainingSpots   Int             @default(0)
+  heldSpots        Int             @default(0)
+  minParticipants  Int             @default(1)
+  status           EditionStatus   @default(SCHEDULED)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  pricingOptions PricingOption[]
+  bookings       Booking[]
+  enquiries      Enquiry[]
+  holds          InventoryHold[]
+
+  @@index([retreatId, startDate])
+  @@index([startDate, status])
+  @@index([inventoryGroupId])
+  @@map("retreat_editions")
+}
+
+model PricingOption {
+  id                String         @id @default(cuid())
+  editionId         String
+  edition           RetreatEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  roomId            String?
+  room              RetreatRoom?   @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  name              String
+  accommodationType String?
+  occupancy         Int            @default(1)
+  priceAmount       Int
+  currency          String         @default("EUR")
+  priceBasis        PriceBasis     @default(PER_PERSON)
+  spots             Int?
+  remainingSpots    Int?
+  sortOrder         Int            @default(0)
+
+  bookings  Booking[]
+  enquiries Enquiry[]
+  holds     InventoryHold[]
+
+  @@map("pricing_options")
+}
+
+model RetreatInclusion {
+  id        String  @id @default(cuid())
+  retreatId String
+  retreat   Retreat @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  label     String
+  kind      String?
+
+  @@map("retreat_inclusions")
+}
+
+model RetreatExclusion {
+  id        String  @id @default(cuid())
+  retreatId String
+  retreat   Retreat @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  label     String
+
+  @@map("retreat_exclusions")
+}
+
+model RetreatProgramDay {
+  id            String                   @id @default(cuid())
+  retreatId     String
+  retreat       Retreat                  @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  dayNumber     Int
+  title         String
+  description   String?
+  mealsIncluded String[]                 @default([])
+  activities    RetreatProgramActivity[]
+
+  @@unique([retreatId, dayNumber])
+  @@map("retreat_program_days")
+}
+
+model RetreatProgramActivity {
+  id          String            @id @default(cuid())
+  dayId       String
+  day         RetreatProgramDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  startTime   String?
+  endTime     String?
+  sortOrder   Int               @default(0)
+
+  @@index([dayId, sortOrder])
+  @@map("retreat_program_activities")
+}
+
+model RetreatRoom {
+  id          String          @id @default(cuid())
+  retreatId   String
+  retreat     Retreat         @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  name        String
+  occupancy   Int             @default(2)
+  bedType     String?
+  description String?
+  sortOrder   Int             @default(0)
+  bookings    Booking[]
+  prices      PricingOption[]
+
+  @@map("retreat_rooms")
+}
+
+model RetreatMeal {
+  id           String  @id @default(cuid())
+  retreatId    String
+  retreat      Retreat @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  dietaryNotes String?
+  sortOrder    Int     @default(0)
+
+  @@map("retreat_meals")
+}
+
+model RetreatTeacher {
+  id        String  @id @default(cuid())
+  retreatId String
+  retreat   Retreat @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  name      String
+  role      String?
+  bio       String?
+  photoKey  String?
+  sortOrder Int     @default(0)
+
+  @@map("retreat_teachers")
+}
+
+model RetreatExtra {
+  id             String         @id @default(cuid())
+  retreatId      String
+  retreat        Retreat        @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  priceAmount    Int            @default(0)
+  currency       String         @default("EUR")
+  perPerson      Boolean        @default(true)
+  commissionable Boolean        @default(true)
+  sortOrder      Int            @default(0)
+  bookingExtras  BookingExtra[]
+
+  @@map("retreat_extras")
+}
+
+model RetreatDocument {
+  id           String             @id @default(cuid())
+  retreatId    String
+  retreat      Retreat            @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  storageKey   String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  kind         String             @default("programme")
+  visibility   DocumentVisibility @default(PRIVATE)
+  createdAt    DateTime           @default(now())
+
+  @@map("retreat_documents")
+}
+
+model RetreatImage {
+  id         String    @id @default(cuid())
+  retreatId  String
+  retreat    Retreat   @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  storageKey String
+  role       ImageRole @default(GALLERY)
+  alt        String?
+  sortOrder  Int       @default(0)
+  width      Int?
+  height     Int?
+
+  @@index([retreatId, role])
+  @@map("retreat_images")
+}
+
+model RetreatFaq {
+  id        String  @id @default(cuid())
+  retreatId String
+  retreat   Retreat @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  question  String
+  answer    String
+  sortOrder Int     @default(0)
+
+  @@map("retreat_faqs")
+}
+
+model RetreatHighlight {
+  id        String  @id @default(cuid())
+  retreatId String
+  retreat   Retreat @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  label     String
+  sortOrder Int     @default(0)
+
+  @@map("retreat_highlights")
+}
+
+model Amenity {
+  id       String           @id @default(cuid())
+  slug     String           @unique
+  name     String
+  retreats RetreatAmenity[]
+
+  @@map("amenities")
+}
+
+model RetreatAmenity {
+  retreatId String
+  amenityId String
+  retreat   Retreat @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  amenity   Amenity @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@id([retreatId, amenityId])
+  @@map("retreat_amenities")
+}
+
+model CancellationPolicy {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String
+  isDefault   Boolean   @default(false)
+  retreats    Retreat[]
+
+  @@map("cancellation_policies")
+}
+
+model MediaAsset {
+  id         String    @id @default(cuid())
+  storageKey String    @unique
+  role       ImageRole @default(GALLERY)
+  mimeType   String
+  sizeBytes  Int
+  width      Int?
+  height     Int?
+  createdAt  DateTime  @default(now())
+
+  @@map("media_assets")
+}
+
+enum EnquiryStatus {
+  NEW
+  IN_PROGRESS
+  AVAILABILITY_CONFIRMED
+  SUMMARY_SENT
+  GUEST_ACCEPTED
+  CONVERTED
+  CLOSED
+}
+
+model Enquiry {
+  id              String           @id @default(cuid())
+  publicRef       String           @unique
+  retreatId       String
+  retreat         Retreat          @relation(fields: [retreatId], references: [id], onDelete: Restrict)
+  editionId       String?
+  edition         RetreatEdition?  @relation(fields: [editionId], references: [id], onDelete: SetNull)
+  pricingOptionId String?
+  pricingOption   PricingOption?   @relation(fields: [pricingOptionId], references: [id], onDelete: SetNull)
+  organizerId     String
+  organizer       OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Restrict)
+  userId          String?
+  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name            String
+  email           String
+  phone           String?
+  guests          Int              @default(1)
+  selectedRoom    String?
+  datesLabel      String?
+  retreatUrl      String?
+  message         String
+  status          EnquiryStatus    @default(NEW)
+  organizerReply  String?
+  bookingId       String?
+  isDemo          Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([organizerId, status])
+  @@index([retreatId])
+  @@map("enquiries")
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String
+  email     String
+  topic     String?
+  message   String
+  createdAt DateTime @default(now())
+
+  @@map("contact_messages")
+}
+
+model JournalPost {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  excerpt     String?
+  body        String
+  coverKey    String?
+  authorId    String?
+  author      User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  authorName  String?
+  publishedAt DateTime?
+  isDemo      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([publishedAt])
+  @@map("journal_posts")
+}
+
+// ---------------------------------------------------------------------------
+// Bookings, inventory, payments, commissions, listing fees
+// Live model: two payments, one price. Guest pays 20% to the company (hold after
+// manual verification) and 80% directly to the organizer (due 30 days before start,
+// or both immediately if confirmation is inside that window). Provider split stays unused.
+// ---------------------------------------------------------------------------
+
+enum BookingStatus {
+  DRAFT
+  HOLD
+  REQUESTED
+  ACCEPTED
+  DECLINED
+  PENDING
+  AWAITING_PAYMENT
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+  REFUNDED
+  COMPLETED
+  DISPUTED
+}
+
+enum BookingPaymentStatus {
+  UNPAID
+  DEPOSIT_DUE
+  DEPOSIT_PAID
+  BALANCE_DUE
+  PAID
+  PARTIALLY_REFUNDED
+  REFUNDED
+  FAILED
+}
+
+enum TransferStatus {
+  NOT_APPLICABLE
+  PENDING
+  SENT
+  FAILED
+  REVERSED
+}
+
+enum CommissionStatus {
+  PROJECTED
+  DUE
+  INVOICED
+  WITHHELD
+  PAID
+  OVERDUE
+  WAIVED
+  DISPUTED
+  REVERSED
+}
+
+enum InventoryHoldStatus {
+  ACTIVE
+  CONSUMED
+  EXPIRED
+  RELEASED
+}
+
+enum ListingFeeStatus {
+  NOT_REQUIRED
+  DUE
+  PAID
+  EXEMPT
+  EXPIRED
+  WAIVED
+  CREDITED
+}
+
+enum ReviewModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PaymentKind {
+  BOOKING_FULL
+  BOOKING_DEPOSIT
+  BOOKING_BALANCE
+  PLATFORM_SHARE
+  ORGANIZER_SHARE
+  LISTING_FEE
+  COMMISSION
+  GUEST_FEE
+}
+
+enum PaymentRecordStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+model BookingSequence {
+  year Int @id
+  last Int @default(0)
+
+  @@map("booking_sequences")
+}
+
+model InventoryHold {
+  id               String              @id @default(cuid())
+  editionId        String
+  edition          RetreatEdition      @relation(fields: [editionId], references: [id], onDelete: Restrict)
+  pricingOptionId  String?
+  pricingOption    PricingOption?      @relation(fields: [pricingOptionId], references: [id], onDelete: SetNull)
+  bookingId        String?             @unique
+  booking          Booking?            @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  spots            Int
+  status           InventoryHoldStatus @default(ACTIVE)
+  expiresAt        DateTime
+  releasedAt       DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@index([editionId, status, expiresAt])
+  @@map("inventory_holds")
+}
+
+model Booking {
+  id                         String               @id @default(cuid())
+  publicRef                  String               @unique
+  guestId                    String
+  guest                      User                 @relation("GuestBookings", fields: [guestId], references: [id], onDelete: Restrict)
+  organizerId                String
+  organizer                  OrganizerProfile     @relation(fields: [organizerId], references: [id], onDelete: Restrict)
+  retreatId                  String
+  retreat                    Retreat              @relation(fields: [retreatId], references: [id], onDelete: Restrict)
+  editionId                  String
+  edition                    RetreatEdition       @relation(fields: [editionId], references: [id], onDelete: Restrict)
+  pricingOptionId            String?
+  pricingOption              PricingOption?       @relation(fields: [pricingOptionId], references: [id])
+  roomId                     String?
+  room                       RetreatRoom?         @relation(fields: [roomId], references: [id])
+  guestCount                 Int                  @default(1)
+  status                     BookingStatus        @default(REQUESTED)
+  paymentStatus              BookingPaymentStatus @default(UNPAID)
+  transferStatus             TransferStatus       @default(NOT_APPLICABLE)
+  mode                       BookingMode          @default(REQUEST)
+  paymentSchedule            PaymentScheduleKind  @default(FULL)
+  currency                   String               @default("EUR")
+  packageAmount              Int                  @default(0)
+  extrasAmount               Int                  @default(0)
+  discountAmount             Int                  @default(0)
+  taxAmount                  Int                  @default(0)
+  guestFeeAmount             Int                  @default(0)
+  guestFeeRatePercent        Decimal?             @db.Decimal(5, 2)
+  customerTotal              Int
+  commissionableBase         Int                  @default(0)
+  commissionRatePercent      Decimal              @db.Decimal(5, 2)
+  commissionAmount           Int
+  commissionSource           String               @default("global")
+  rateDefined                Boolean              @default(false)
+  providerCostAmount         Int                  @default(0)
+  refundedAmount             Int                  @default(0)
+  organizerGrossAmount       Int                  @default(0)
+  organizerNetAmount         Int
+  remainderAmount            Int                  @default(0)
+  depositAmount              Int                  @default(0)
+  balanceAmount              Int                  @default(0)
+  amountDueNow               Int                  @default(0)
+  paidAmount                 Int                  @default(0)
+  commissionWithheldAmount   Int                  @default(0)
+  organizerAllocatedAmount   Int                  @default(0)
+  providerFeeNonRefundableAmount Int              @default(0)
+  collectedBy                String               @default("TWO_SHARE")
+  platformShareAmount        Int                  @default(0)
+  organizerBalanceAmount     Int                  @default(0)
+  platformShareStatus        String               @default("NOT_REQUESTED")
+  organizerShareStatus       String               @default("NOT_REQUESTED")
+  platformPaymentReference   String?              @unique
+  organizerPaymentReference  String?
+  platformShareDueAt         DateTime?
+  organizerShareDueAt        DateTime?
+  bothPaymentsDueImmediately Boolean              @default(false)
+  balanceDueDaysBeforeSnapshot Int?
+  heldPendingPlatformShare   Boolean              @default(false)
+  platformVerifiedAt         DateTime?
+  organizerShareVerifiedAt   DateTime?
+  platformVerifiedByUserId   String?
+  organizerShareVerifiedByUserId String?
+  guestAcceptedSummaryAt     DateTime?
+  summarySentAt              DateTime?
+  platformInstructionsSentAt DateTime?
+  organizerInstructionsSentAt DateTime?
+  enquiryLifecycle           String               @default("ENQUIRY")
+  cancellationShareNotes     String?
+  platformShareFiscalLabel   String?
+  cancellationPolicySnapshot String?
+  retreatSnapshot            Json?
+  pricingSnapshot            Json?
+  inclusionsSnapshot         Json?
+  conditionsSnapshot         Json?
+  financialSnapshot          Json?
+  guestPaymentNotes          String?
+  requestMessage             String?
+  termsAcceptedAt            DateTime?
+  payByAt                    DateTime?
+  depositDueAt               DateTime?
+  balanceDueAt               DateTime?
+  expiresAt                  DateTime?
+  acceptedAt                 DateTime?
+  declinedAt                 DateTime?
+  confirmedAt                DateTime?
+  cancelledAt                DateTime?
+  completedAt                DateTime?
+  createdAt                  DateTime             @default(now())
+  updatedAt                  DateTime             @updatedAt
+
+  guests      BookingGuest[]
+  extras      BookingExtra[]
+  documents   BookingDocument[]
+  commission  Commission?
+  review      Review?
+  payments    Payment[]
+  refunds     Refund[]
+  hold        InventoryHold?
+  disputes    Dispute[]
+  transfers   Transfer[]
+  reminders   PaymentReminder[]
+
+  @@unique([guestId, editionId, publicRef])
+  @@index([guestId, status])
+  @@index([organizerId, status])
+  @@index([editionId, status])
+  @@index([publicRef])
+  @@index([paymentStatus])
+  @@map("bookings")
+}
+
+model BookingGuest {
+  id               String   @id @default(cuid())
+  bookingId        String
+  booking          Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  fullName         String
+  email            String?
+  phone            String?
+  dietary          String?
+  nationality      String?
+  dateOfBirth      DateTime?
+  emergencyContact String?
+  isLeadGuest      Boolean  @default(false)
+
+  @@map("booking_guests")
+}
+
+model BookingExtra {
+  id          String       @id @default(cuid())
+  bookingId   String
+  booking     Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  extraId     String?
+  extra       RetreatExtra? @relation(fields: [extraId], references: [id], onDelete: SetNull)
+  name        String
+  amount      Int
+  quantity    Int          @default(1)
+  perPerson   Boolean      @default(true)
+  currency    String       @default("EUR")
+
+  @@map("booking_extras")
+}
+
+model BookingDocument {
+  id           String             @id @default(cuid())
+  bookingId    String
+  booking      Booking            @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  storageKey   String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  kind         String             @default("confirmation")
+  visibility   DocumentVisibility @default(PRIVATE)
+  createdAt    DateTime           @default(now())
+
+  @@map("booking_documents")
+}
+
+model Commission {
+  id               String           @id @default(cuid())
+  bookingId        String           @unique
+  booking          Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  organizerId      String
+  organizer        OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Restrict)
+  ratePercent      Decimal          @db.Decimal(5, 2)
+  amount           Int
+  currency         String           @default("EUR")
+  status           CommissionStatus @default(PROJECTED)
+  source           String           @default("global")
+  dueAt            DateTime?
+  invoicedAt       DateTime?
+  paidAt           DateTime?
+  revolutReference String?
+  withheldAmount   Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  payments CommissionPayment[]
+
+  @@index([organizerId, status])
+  @@index([dueAt, status])
+  @@map("commissions")
+}
+
+model CommissionPayment {
+  id               String     @id @default(cuid())
+  commissionId     String
+  commission       Commission @relation(fields: [commissionId], references: [id], onDelete: Restrict)
+  amount           Int
+  currency         String     @default("EUR")
+  method           String     @default("AUTOMATIC_SPLIT")
+  reference        String?
+  receivedAt       DateTime   @default(now())
+  recordedByUserId String?
+  recordedBy       User?      @relation(fields: [recordedByUserId], references: [id])
+  notes            String?
+
+  @@map("commission_payments")
+}
+
+model ListingPublication {
+  id                 String           @id @default(cuid())
+  retreatId          String
+  retreat            Retreat          @relation(fields: [retreatId], references: [id], onDelete: Restrict)
+  organizerId        String
+  organizer          OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Restrict)
+  amountCents        Int
+  currency           String           @default("EUR")
+  status             ListingFeeStatus @default(DUE)
+  periodStart        DateTime?
+  periodEnd          DateTime?
+  publicationDays    Int
+  autoRenew          Boolean          @default(false)
+  exemptionReason    String?
+  rejectedFeeTreatment String?
+  conditionsSnapshot Json?
+  paidAt             DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  payments           Payment[]
+  transfers          Transfer[]
+
+  @@index([retreatId, status])
+  @@index([organizerId, status])
+  @@map("listing_publications")
+}
+
+model Payment {
+  id                   String              @id @default(cuid())
+  bookingId            String?
+  booking              Booking?            @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  listingPublicationId String?
+  listingPublication   ListingPublication? @relation(fields: [listingPublicationId], references: [id], onDelete: SetNull)
+  kind                 PaymentKind         @default(BOOKING_FULL)
+  provider             String
+  providerRef          String?             @unique
+  idempotencyKey       String?             @unique
+  status               PaymentRecordStatus @default(PENDING_CONFIRMATION)
+  grossAmount          Int
+  currency             String              @default("EUR")
+  processingFee        Int                 @default(0)
+  commissionAmount     Int                 @default(0)
+  organizerShareAmount Int                 @default(0)
+  platformShareAmount  Int                 @default(0)
+  applicationFeeAmount Int                 @default(0)
+  splitStatus          String              @default("NOT_LIVE")
+  destinationAccountId String?
+  fundsAllocatedAt     DateTime?
+  payoutNote           String?
+  method               String              @default("EXTERNAL")
+  reference            String?
+  proofStorageKey      String?
+  collectedBy          String              @default("PLATFORM")
+  recordedByUserId     String?
+  recordedBy           User?               @relation("PaymentRecorder", fields: [recordedByUserId], references: [id])
+  failureReason        String?
+  notes                String?
+  confirmedAt          DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  refunds              Refund[]
+
+  @@index([bookingId, status])
+  @@index([listingPublicationId])
+  @@map("payments")
+}
+
+model Refund {
+  id         String   @id @default(cuid())
+  bookingId  String
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  paymentId  String?
+  payment    Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  amount     Int
+  currency   String   @default("EUR")
+  reason     String?
+  status     String
+  method     String   @default("EXTERNAL")
+  reference  String?
+  recordedByUserId String?
+  createdAt  DateTime @default(now())
+
+  @@map("refunds")
+}
+
+model Transfer {
+  id                   String              @id @default(cuid())
+  bookingId            String?
+  booking              Booking?            @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  listingPublicationId String?
+  listingPublication   ListingPublication? @relation(fields: [listingPublicationId], references: [id], onDelete: SetNull)
+  organizerId          String
+  organizer            OrganizerProfile    @relation(fields: [organizerId], references: [id], onDelete: Restrict)
+  direction            String
+  amount               Int
+  currency             String              @default("EUR")
+  status               TransferStatus      @default(PENDING)
+  provider             String              @default("MARKETPLACE")
+  providerRef          String?
+  notes                String?
+  recordedByUserId     String?
+  recordedBy           User?               @relation("TransferRecorder", fields: [recordedByUserId], references: [id])
+  sentAt               DateTime?
+  reversedAt           DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  @@index([organizerId, status])
+  @@map("transfers")
+}
+
+model Dispute {
+  id         String   @id @default(cuid())
+  bookingId  String
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  status     String   @default("OPEN")
+  reason     String
+  resolution String?
+  openedAt   DateTime @default(now())
+  resolvedAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([bookingId])
+  @@map("disputes")
+}
+
+model PaymentReminder {
+  id        String   @id @default(cuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  kind      String
+  sentAt    DateTime @default(now())
+  idempotencyKey String @unique
+
+  @@index([bookingId, kind])
+  @@map("payment_reminders")
+}
+
+model Statement {
+  id          String           @id @default(cuid())
+  organizerId String
+  organizer   OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  periodStart DateTime
+  periodEnd   DateTime
+  currency    String           @default("EUR")
+  payload     Json
+  createdAt   DateTime         @default(now())
+
+  @@index([organizerId, periodStart])
+  @@map("statements")
+}
+
+model WebhookEvent {
+  id              String    @id @default(cuid())
+  provider        String
+  providerEventId String
+  type            String
+  payload         Json
+  processedAt     DateTime?
+  status          String    @default("RECEIVED")
+  error           String?
+  createdAt       DateTime  @default(now())
+
+  @@unique([provider, providerEventId])
+  @@map("webhook_events")
+}
+
+model EmailDispatch {
+  id                String    @id @default(cuid())
+  template          String
+  to                String
+  subject           String
+  entity            String?
+  entityId          String?
+  idempotencyKey    String    @unique
+  status            String    @default("PENDING")
+  attempts          Int       @default(0)
+  lastError         String?
+  providerMessageId String?
+  actorId           String?
+  actor             User?     @relation(fields: [actorId], references: [id])
+  sentAt            DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([entity, entityId])
+  @@map("email_dispatches")
+}
+
+model Review {
+  id               String                 @id @default(cuid())
+  bookingId        String                 @unique
+  booking          Booking                @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  retreatId        String
+  retreat          Retreat                @relation(fields: [retreatId], references: [id], onDelete: Restrict)
+  guestId          String
+  overall          Int
+  organization     Int?
+  accommodation    Int?
+  activities       Int?
+  value            Int?
+  body             String?
+  moderationStatus ReviewModerationStatus @default(PENDING)
+  moderationNote   String?
+  moderatedAt      DateTime?
+  moderatedById    String?
+  moderatedBy      User?                  @relation("ReviewModerator", fields: [moderatedById], references: [id])
+  publishedAt      DateTime?
+  createdAt        DateTime               @default(now())
+
+  @@index([retreatId])
+  @@index([moderationStatus])
+  @@map("reviews")
+}
+
+model Conversation {
+  id          String           @id @default(cuid())
+  bookingId   String?          @unique
+  guestId     String
+  organizerId String
+  organizer   OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  messages    Message[]
+
+  @@index([guestId])
+  @@index([organizerId])
+  @@map("conversations")
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Restrict)
+  body           String
+  createdAt      DateTime     @default(now())
+  readAt         DateTime?
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  retreatId String
+  retreat   Retreat  @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, retreatId])
+  @@map("favorites")
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String?
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("platform_settings")
+}
+
+model HomepageBlock {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  title     String?
+  body      String?
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("homepage_blocks")
+}
+
+model CmsPage {
+  id             String    @id @default(cuid())
+  slug           String    @unique
+  title          String
+  body           String
+  seoTitle       String?
+  seoDescription String?
+  publishedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@map("cms_pages")
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  userId    String?  @unique
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  locale    String   @default("en")
+  createdAt DateTime @default(now())
+
+  @@map("newsletter_subscribers")
+}
