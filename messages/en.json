@@ -21,10 +21,13 @@
     "secondary": "List Your Retreat"
   },
   "search": {
+    "category": "Category",
     "dates": "Dates",
+    "start": "Start date",
+    "end": "End date",
     "type": "Retreat type",
     "guests": "Guests",
-    "anyType": "Any type",
+    "anyType": "All categories",
     "submit": "Search"
   },
   "featured": {
@@ -70,6 +73,28 @@
     "title": "Upcoming retreats",
     "empty": "No published dates yet. Check back shortly, or list the first one."
   },
+  "faq": {
+    "eyebrow": "Questions",
+    "title": "Before you request",
+    "items": [
+      {
+        "question": "How does requesting a retreat work?",
+        "answer": "Browse retreats by dates, practice and pace. Every listing has a dedicated page with programme, inclusions and the organizer behind it. Choose a date and send a request. This is not instant booking and not a payment. An admin confirms availability; email is not confirmation."
+      },
+      {
+        "question": "Does a request confirm a place or take a payment?",
+        "answer": "The price you see is the listed price. Sending a request does not charge a card and does not confirm a place."
+      },
+      {
+        "question": "Who hosts these retreats?",
+        "answer": "Organizers publish their own retreats. You see who is hosting before you request a place."
+      },
+      {
+        "question": "How do I find my request again?",
+        "answer": "Every request has a unique reference, visible in your account and the admin dashboard."
+      }
+    ]
+  },
   "trust": {
     "eyebrow": "Trust",
     "title": "Requested with a clear record",
@@ -98,6 +123,7 @@
   },
   "footer": {
     "tagline": "A retreat marketplace for Tamraght.",
+    "stay": "Stay in touch",
     "explore": "Explore",
     "hosts": "Organizers",
     "legal": "Legal",

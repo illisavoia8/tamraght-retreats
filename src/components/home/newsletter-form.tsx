@@ -4,7 +4,11 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 
-export function NewsletterForm() {
+export function NewsletterForm({
+  buttonVariant = "primary",
+}: {
+  buttonVariant?: "primary" | "accent";
+}) {
   const t = useTranslations("newsletter");
   const [status, setStatus] = useState<"idle" | "ok" | "error">("idle");
 
@@ -36,7 +40,9 @@ export function NewsletterForm() {
         placeholder={t("placeholder")}
         className="min-h-12 flex-1 rounded-full border border-sand-deep bg-paper px-5 text-sm outline-none focus:border-fuchsia"
       />
-      <Button type="submit">{t("submit")}</Button>
+      <Button type="submit" variant={buttonVariant}>
+        {t("submit")}
+      </Button>
       {status === "ok" ? (
         <p className="self-center text-sm text-olive">{t("success")}</p>
       ) : null}

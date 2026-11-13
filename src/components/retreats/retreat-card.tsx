@@ -3,8 +3,10 @@ import { formatDateRange, lowestPrice } from "@/lib/format";
 import { formatMoney } from "@/lib/utils";
 import { publicImageSrc } from "@/lib/uploads";
 import { ButtonLink } from "@/components/ui/button";
+import { FavoriteHeart } from "@/components/retreats/favorite-heart";
 
 type CardRetreat = {
+  id: string;
   slug: string;
   title: string;
   shortDescription: string | null;
@@ -19,26 +21,39 @@ type CardRetreat = {
   }>;
 };
 
-export function RetreatCard({ retreat }: { retreat: CardRetreat }) {
+export function RetreatCard({
+  retreat,
+  showFavorite = false,
+  saved = false,
+}: {
+  retreat: CardRetreat;
+  showFavorite?: boolean;
+  saved?: boolean;
+}) {
   const cover = retreat.images.find((image) => image.role === "COVER") ?? retreat.images[0];
   const next = retreat.editions[0];
   const price = lowestPrice(retreat.editions);
 
   return (
     <article className="flex flex-col overflow-hidden rounded-3xl bg-card shadow-sm ring-1 ring-line transition hover:-translate-y-0.5">
+      <div className="relative">
+        <Link href={`/retreats/${retreat.slug}`} className="block">
+          <div className="aspect-[16/10] bg-peach">
+            {cover ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={publicImageSrc(cover.storageKey)}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full items-end p-5 text-sm text-ink">{retreat.locationLabel}</div>
+            )}
+          </div>
+        </Link>
+        {showFavorite ? <FavoriteHeart retreatId={retreat.id} saved={saved} /> : null}
+      </div>
       <Link href={`/retreats/${retreat.slug}`} className="flex flex-1 flex-col">
-        <div className="aspect-[16/10] bg-peach">
-          {cover ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={publicImageSrc(cover.storageKey)}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full items-end p-5 text-sm text-ink">{retreat.locationLabel}</div>
-          )}
-        </div>
         <div className="flex flex-1 flex-col gap-2 p-5 pb-2">
           <p className="text-xs uppercase tracking-[0.14em] text-orange">{retreat.organizer.displayName}</p>
           <h3 className="font-display text-2xl text-fuchsia">{retreat.title}</h3>

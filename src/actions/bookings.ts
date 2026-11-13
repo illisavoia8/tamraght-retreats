@@ -238,6 +238,7 @@ export async function toggleFavorite(retreatId: string) {
     await prisma.favorite.create({ data: { userId: session.user.id, retreatId } });
   }
   revalidatePath("/account");
+  revalidatePath("/");
   return { ok: true };
 }
 

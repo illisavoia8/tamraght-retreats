@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { availableEditionWhere, syncExpiredAvailability } from "@/lib/availability";
 import { languageAliases } from "@/lib/languages";
+import { isSurfYogaType } from "@/lib/home-categories";
 
 export type CatalogueFilters = {
   type?: string;
@@ -85,6 +86,17 @@ function date(value?: string) {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
+function practiceMatch(slug: string): Prisma.RetreatWhereInput {
+  return {
+    OR: [
+      { category: { slug } },
+      { amenities: { some: { amenity: { slug } } } },
+      { title: { contains: slug, mode: "insensitive" } },
+      { shortDescription: { contains: slug, mode: "insensitive" } },
+    ],
+  };
+}
+
 export function listedWhere(): Prisma.RetreatWhereInput {
   return {
     isListed: true,
@@ -131,7 +143,9 @@ export async function searchRetreats(filters: CatalogueFilters) {
   };
 
   const type = filters.type || filters.category;
-  if (type) {
+  if (isSurfYogaType(type)) {
+    where.AND = [practiceMatch("surf"), practiceMatch("yoga")];
+  } else if (type) {
     where.category = { slug: type, isActive: true };
   }
   if (filters.destination) {
