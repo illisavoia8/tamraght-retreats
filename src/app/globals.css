@@ -1,6 +1,11 @@
 @import "tailwindcss";
 
 :root {
+  --font-sans: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Nunito", "Montserrat", sans-serif;
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-script: "Caveat", cursive;
+  --font-signature: "Great Vibes", cursive;
   --fuchsia: #e5007d;
   --fuchsia-deep: #b80063;
   --orange: #ff7900;
@@ -77,11 +82,11 @@
   --color-olive: var(--olive);
   --color-argan: var(--argan);
   --color-foam: var(--foam);
-  --font-sans: var(--font-sans);
-  --font-display: var(--font-display);
-  --font-serif: var(--font-serif);
-  --font-script: var(--font-script);
-  --font-signature: var(--font-signature);
+  --font-sans: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Nunito", "Montserrat", sans-serif;
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-script: "Caveat", cursive;
+  --font-signature: "Great Vibes", cursive;
 }
 
 html {
