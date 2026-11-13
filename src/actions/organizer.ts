@@ -11,6 +11,7 @@ import { notifyUser } from "@/lib/notify";
 import { saveUpload } from "@/lib/uploads";
 import { env } from "@/lib/env";
 import { ORGANIZER_COMMERCIAL_AGREEMENT_VERSION } from "@/lib/payments/copy";
+import { ANIMAL_WELFARE_STATEMENTS, ANIMAL_WELFARE_VERSION } from "@/lib/animal-welfare";
 
 export async function submitOrganizerApplication(formData: FormData) {
   const session = await requireSession();
@@ -24,6 +25,9 @@ export async function submitOrganizerApplication(formData: FormData) {
   }
   if (!formData.get("acceptTerms")) {
     return { error: "Accept the organizer terms to continue." };
+  }
+  if (!formData.get("animalWelfare")) {
+    return { error: "Confirm the animal-welfare declaration to continue." };
   }
 
   const existing = await prisma.organizerApplication.findUnique({
@@ -42,6 +46,7 @@ export async function submitOrganizerApplication(formData: FormData) {
     taxId: sanitizeOptional(formData.get("taxId"), 40),
     website: sanitizeOptional(formData.get("website"), 200),
     instagram: sanitizeOptional(formData.get("instagram"), 80),
+    facebook: sanitizeOptional(formData.get("facebook"), 80),
     presentation,
     relevantExperience: sanitizeOptional(formData.get("experience"), 4000),
     acceptedTermsAt: new Date(),
@@ -57,6 +62,65 @@ export async function submitOrganizerApplication(formData: FormData) {
     : await prisma.organizerApplication.create({
         data: { userId: session.user.id, ...payload },
       });
+
+  const slugBase = slugify(organizationName);
+  const currentOrganizer = await prisma.organizerProfile.findUnique({
+    where: { userId: session.user.id },
+  });
+  const nextStatus =
+    currentOrganizer?.status === "APPROVED" ? "APPROVED" : "PENDING_REVIEW";
+  const organizer = await prisma.organizerProfile.upsert({
+    where: { userId: session.user.id },
+    update: {
+      displayName: organizationName,
+      brandName: organizationName,
+      bio: presentation,
+      locationLabel: payload.location || "Tamraght, Morocco",
+      website: payload.website,
+      instagram: payload.instagram,
+      facebook: payload.facebook,
+      phone: payload.phone,
+      contactEmail: session.user.email,
+      status: nextStatus,
+      animalWelfareStatus: "PENDING_REVIEW",
+      animalWelfareAcceptedAt: new Date(),
+      animalWelfareAcceptedByName: session.user.name,
+      animalWelfareVersion: ANIMAL_WELFARE_VERSION,
+    },
+    create: {
+      userId: session.user.id,
+      slug: `${slugBase}-${application.id.slice(-4)}`,
+      displayName: organizationName,
+      brandName: organizationName,
+      bio: presentation,
+      locationLabel: payload.location || "Tamraght, Morocco",
+      website: payload.website,
+      instagram: payload.instagram,
+      facebook: payload.facebook,
+      phone: payload.phone,
+      contactEmail: session.user.email,
+      status: "PENDING_REVIEW",
+      animalWelfareStatus: "PENDING_REVIEW",
+      animalWelfareAcceptedAt: new Date(),
+      animalWelfareAcceptedByName: session.user.name,
+      animalWelfareVersion: ANIMAL_WELFARE_VERSION,
+    },
+  });
+  await prisma.organizerApplication.update({
+    where: { id: application.id },
+    data: { organizerId: organizer.id },
+  });
+  await prisma.animalWelfareDeclaration.create({
+    data: {
+      organizerId: organizer.id,
+      acceptedAt: new Date(),
+      acceptedByUserId: session.user.id,
+      acceptedByName: session.user.name,
+      version: ANIMAL_WELFARE_VERSION,
+      statements: [...ANIMAL_WELFARE_STATEMENTS],
+      complianceStatus: "PENDING_REVIEW",
+    },
+  });
 
   const file = formData.get("document");
   if (file instanceof File && file.size > 0) {
@@ -151,13 +215,15 @@ export async function saveRetreatStep(retreatId: string, step: number, formData:
     where: { id: retreatId, organizerId: organizer.id },
   });
   if (!retreat) return { error: "Retreat not found" };
-  if (["PUBLISHED", "IN_REVIEW", "SUBMITTED"].includes(retreat.status) && step < 99) {
-    // drafts and changes-requested remain editable
-    if (retreat.status === "PUBLISHED" || retreat.status === "SUBMITTED" || retreat.status === "IN_REVIEW") {
-      if (retreat.status !== "CHANGES_REQUESTED" && retreat.status !== "DRAFT") {
-        return { error: "Submit a revision after this listing is in review or published." };
-      }
-    }
+  const listingLocked = ["PUBLISHED", "IN_REVIEW", "SUBMITTED", "PENDING_REVIEW"].includes(
+    retreat.status,
+  );
+  const dateOrPhotoStep = step === 5 || step === 7;
+  if (listingLocked && !dateOrPhotoStep) {
+    return {
+      error:
+        "This listing is in review or published. Ask Tamraght Retreats admin to change listing content. You can still update dates and photos.",
+    };
   }
 
   if (step === 1) {
@@ -198,6 +264,25 @@ export async function saveRetreatStep(retreatId: string, step: number, formData:
     if (highlights.length) {
       await prisma.retreatHighlight.createMany({
         data: highlights.map((label, sortOrder) => ({ retreatId, label, sortOrder })),
+      });
+    }
+    await prisma.retreatTeacher.deleteMany({ where: { retreatId } });
+    const teachers = String(formData.get("teachers") || "")
+      .split("\n")
+      .map((line) => sanitizeText(line, 240))
+      .filter(Boolean);
+    if (teachers.length) {
+      await prisma.retreatTeacher.createMany({
+        data: teachers.map((line, sortOrder) => {
+          const [name, role, bio] = line.split("|").map((part) => part.trim());
+          return {
+            retreatId,
+            name: name || `Teacher ${sortOrder + 1}`,
+            role: role || null,
+            bio: bio || null,
+            sortOrder,
+          };
+        }),
       });
     }
   }
@@ -260,33 +345,77 @@ export async function saveRetreatStep(retreatId: string, step: number, formData:
     const startDate = new Date(`${start}T00:00:00.000Z`);
     const endDate = new Date(`${end}T00:00:00.000Z`);
     const days = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / 86400000) + 1);
-    await prisma.retreatEdition.deleteMany({ where: { retreatId } });
-    const edition = await prisma.retreatEdition.create({
-      data: {
-        retreatId,
-        startDate,
-        endDate,
-        days,
-        nights: Math.max(0, days - 1),
-        totalSpots: spots,
-        remainingSpots: spots,
-        status: "SCHEDULED",
-      },
-    });
     const rooms = await prisma.retreatRoom.findMany({ where: { retreatId } });
-    await prisma.pricingOption.create({
-      data: {
-        editionId: edition.id,
-        roomId: rooms[0]?.id,
-        name: sanitizeText(String(formData.get("roomPriceName") || rooms[0]?.name || "Shared room"), 80),
-        occupancy: Number(formData.get("occupancy") || rooms[0]?.occupancy || 2),
-        priceAmount: price,
-        currency: String(formData.get("currency") || "EUR"),
-        priceBasis: String(formData.get("priceBasis") || "PER_PERSON") as never,
-        spots,
-        remainingSpots: spots,
-      },
+    const existing = await prisma.retreatEdition.findFirst({
+      where: { retreatId },
+      orderBy: { startDate: "asc" },
+      include: { pricingOptions: true },
     });
+    const edition = existing
+      ? await prisma.retreatEdition.update({
+          where: { id: existing.id },
+          data: {
+            startDate,
+            endDate,
+            days,
+            nights: Math.max(0, days - 1),
+            totalSpots: spots,
+            remainingSpots: Math.max(spots - (existing.totalSpots - existing.remainingSpots), 0),
+            status: "SCHEDULED",
+          },
+        })
+      : await prisma.retreatEdition.create({
+          data: {
+            retreatId,
+            startDate,
+            endDate,
+            days,
+            nights: Math.max(0, days - 1),
+            totalSpots: spots,
+            remainingSpots: spots,
+            status: "SCHEDULED",
+          },
+        });
+    const priceName = sanitizeText(
+      String(formData.get("roomPriceName") || rooms[0]?.name || "Shared room"),
+      80,
+    );
+    const occupancy = Number(formData.get("occupancy") || rooms[0]?.occupancy || 2);
+    const currency = String(formData.get("currency") || "EUR");
+    const priceBasis = (String(formData.get("priceBasis") || "PER_PERSON") as never) || "PER_PERSON";
+    const currentOption = existing?.pricingOptions[0];
+    if (currentOption) {
+      await prisma.pricingOption.update({
+        where: { id: currentOption.id },
+        data: {
+          name: priceName,
+          occupancy,
+          priceAmount: price,
+          currency,
+          priceBasis,
+          spots,
+          remainingSpots: Math.max(
+            spots - ((currentOption.spots ?? spots) - (currentOption.remainingSpots ?? spots)),
+            0,
+          ),
+          roomId: rooms[0]?.id,
+        },
+      });
+    } else {
+      await prisma.pricingOption.create({
+        data: {
+          editionId: edition.id,
+          roomId: rooms[0]?.id,
+          name: priceName,
+          occupancy,
+          priceAmount: price,
+          currency,
+          priceBasis,
+          spots,
+          remainingSpots: spots,
+        },
+      });
+    }
     await prisma.retreat.update({
       where: { id: retreatId },
       data: { wizardStep: Math.max(retreat.wizardStep, 6) },
@@ -426,8 +555,31 @@ export async function submitRetreat(retreatId: string) {
   if (!retreat.editions.length || !retreat.editions[0]?.pricingOptions.length) {
     return { error: "Add at least one departure and price before submitting." };
   }
-  if (!retreat.commissionAcceptedAt) {
-    return { error: "Accept the commission conditions first." };
+  if (organizer.animalWelfareStatus === "NOT_SUBMITTED") {
+    return { error: "Accept the animal-welfare declaration on your organizer profile first." };
+  }
+  if (!retreat.animalWelfareConfirmedAt) {
+    const now = new Date();
+    await prisma.animalWelfareDeclaration.create({
+      data: {
+        organizerId: organizer.id,
+        retreatId,
+        acceptedAt: now,
+        acceptedByUserId: session.user.id,
+        acceptedByName: session.user.name,
+        version: ANIMAL_WELFARE_VERSION,
+        statements: [...ANIMAL_WELFARE_STATEMENTS],
+        complianceStatus: "PENDING_REVIEW",
+      },
+    });
+    await prisma.retreat.update({
+      where: { id: retreatId },
+      data: {
+        animalWelfareStatus: "PENDING_REVIEW",
+        animalWelfareConfirmedAt: now,
+        animalWelfareConfirmedByName: session.user.name,
+      },
+    });
   }
 
   const version = (await prisma.retreatRevision.count({ where: { retreatId } })) + 1;
@@ -441,7 +593,7 @@ export async function submitRetreat(retreatId: string) {
   });
   await prisma.retreat.update({
     where: { id: retreatId },
-    data: { status: "SUBMITTED", submittedAt: new Date() },
+    data: { status: "PENDING_REVIEW", submittedAt: new Date(), isListed: false },
   });
   await writeAudit({
     actorId: session.user.id,
@@ -456,7 +608,7 @@ export async function submitRetreat(retreatId: string) {
     entity: "Retreat",
     entityId: retreatId,
     idempotencyKey: `retreat-submit-${retreatId}-${version}`,
-    html: `<p>${retreat.title} was submitted for editorial review. Paying a listing fee does not approve the listing.</p>`,
+    html: `<p>${retreat.title} was submitted for editorial review. It will not appear in the catalogue until an admin approves it.</p>`,
   });
   await notifyUser({
     userId: session.user.id,
@@ -465,7 +617,20 @@ export async function submitRetreat(retreatId: string) {
     body: retreat.title,
     href: `/host/retreats/${retreatId}`,
   });
+  const admins = await prisma.user.findMany({ where: { isAdmin: true, status: "ACTIVE" }, select: { id: true } });
+  await Promise.all(
+    admins.map((admin) =>
+      notifyUser({
+        userId: admin.id,
+        type: "retreat",
+        title: "Listing submitted for review",
+        body: retreat.title,
+        href: `/admin/retreats`,
+      }),
+    ),
+  );
   revalidatePath("/host");
+  revalidatePath("/admin/retreats");
   return { ok: true };
 }
 
@@ -492,5 +657,68 @@ export async function acceptCommercialAgreement(_formData?: FormData) {
   });
   revalidatePath("/host/finance");
   revalidatePath("/become-an-organizer");
+  return { ok: true };
+}
+
+export async function saveHostProfile(formData: FormData) {
+  const session = await requireSession();
+  if (!session) return { error: "Sign in required" };
+  const organizer = await prisma.organizerProfile.findUnique({ where: { userId: session.user.id } });
+  if (!organizer) return { error: "Organizer profile required" };
+  await prisma.organizerProfile.update({
+    where: { id: organizer.id },
+    data: {
+      displayName: sanitizeText(String(formData.get("displayName") || organizer.displayName), 160),
+      bio: sanitizeOptional(formData.get("bio"), 4000),
+      locationLabel: sanitizeText(String(formData.get("locationLabel") || "Tamraght, Morocco"), 160),
+      contactEmail: sanitizeOptional(formData.get("contactEmail"), 160),
+      phone: sanitizeOptional(formData.get("phone"), 40),
+      whatsapp: sanitizeOptional(formData.get("whatsapp"), 40),
+      website: sanitizeOptional(formData.get("website"), 200),
+      instagram: sanitizeOptional(formData.get("instagram"), 80),
+      facebook: sanitizeOptional(formData.get("facebook"), 80),
+    },
+  });
+  const cover = formData.get("cover");
+  if (cover instanceof File && cover.size > 0) {
+    const stored = await saveUpload(cover, "public-images");
+    await prisma.organizerImage.create({
+      data: {
+        organizerId: organizer.id,
+        storageKey: stored.storageKey,
+        role: "COVER",
+        alt: organizer.displayName,
+        sortOrder: 0,
+      },
+    });
+  }
+  const logo = formData.get("logo");
+  if (logo instanceof File && logo.size > 0) {
+    const stored = await saveUpload(logo, "public-images");
+    await prisma.organizerImage.create({
+      data: {
+        organizerId: organizer.id,
+        storageKey: stored.storageKey,
+        role: "LOGO",
+        alt: organizer.displayName,
+        sortOrder: 0,
+      },
+    });
+  }
+  const gallery = formData.get("gallery");
+  if (gallery instanceof File && gallery.size > 0) {
+    const stored = await saveUpload(gallery, "public-images");
+    await prisma.organizerImage.create({
+      data: {
+        organizerId: organizer.id,
+        storageKey: stored.storageKey,
+        role: "GALLERY",
+        alt: organizer.displayName,
+        sortOrder: 1,
+      },
+    });
+  }
+  revalidatePath("/host/profile");
+  revalidatePath(`/organizers/${organizer.slug}`);
   return { ok: true };
 }

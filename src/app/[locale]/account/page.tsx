@@ -7,17 +7,16 @@ import { Button } from "@/components/ui/button";
 import { requireSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { updateProfile } from "@/actions/account";
-import { formatMoney } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
 
 export default async function AccountPage() {
   const session = await requireSession();
   if (!session) redirect("/sign-in?next=/account");
 
-  const [profile, bookings, favorites, notifications] = await Promise.all([
+  const [profile, requests, favorites, notifications] = await Promise.all([
     prisma.guestProfile.findUnique({ where: { userId: session.user.id } }),
-    prisma.booking.findMany({
-      where: { guestId: session.user.id },
+    prisma.enquiry.findMany({
+      where: { userId: session.user.id },
       include: { retreat: true, edition: true },
       orderBy: { createdAt: "desc" },
     }),
@@ -40,27 +39,27 @@ export default async function AccountPage() {
         <PortalNav
           items={[
             { href: "/account", label: "Overview", current: true },
-            { href: "/account/bookings", label: "Bookings" },
+            { href: "/account/requests", label: "Requests" },
+            { href: "/account/favorites", label: "Favorites" },
             { href: "/account/messages", label: "Messages" },
           ]}
         />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <Panel title="Requests and bookings" tone="lilac">
-          {bookings.length ? (
+        <Panel title="Requests" tone="lilac">
+          {requests.length ? (
             <ul className="space-y-3 text-sm">
-              {bookings.map((booking) => (
-                <li key={booking.id}>
-                  <Link href={`/account/bookings/${booking.id}`} className="underline">
-                    {booking.publicRef}
+              {requests.map((request) => (
+                <li key={request.id}>
+                  <Link href={`/account/requests/${request.id}`} className="underline">
+                    {request.publicRef}
                   </Link>{" "}
-                  · {booking.retreat.title} · <StatusBadge>{booking.status}</StatusBadge> ·{" "}
-                  {formatMoney(booking.customerTotal, booking.currency)}
+                  · {request.retreat.title} · <StatusBadge>{request.status}</StatusBadge>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm">No bookings yet.</p>
+            <p className="text-sm">No requests yet.</p>
           )}
         </Panel>
         <Panel title="Favorites">

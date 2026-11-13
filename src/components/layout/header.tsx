@@ -95,6 +95,11 @@ export function Header() {
                 <Link href="/host" onClick={() => setOpen(false)}>
                   {t("host")}
                 </Link>
+                {session.user.isAdmin ? (
+                  <Link href="/admin" onClick={() => setOpen(false)}>
+                    {t("admin")}
+                  </Link>
+                ) : null}
                 <button type="button" className="text-left text-muted" onClick={signOut}>
                   {t("signOut")}
                 </button>

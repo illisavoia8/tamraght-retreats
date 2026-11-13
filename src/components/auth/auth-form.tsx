@@ -8,7 +8,7 @@ import { authClient } from "@/lib/auth-client";
 
 type Mode = "sign-in" | "sign-up" | "reset";
 
-export function AuthForm({ mode }: { mode: Mode }) {
+export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
   const t = useTranslations("auth");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -30,7 +30,21 @@ export function AuthForm({ mode }: { mode: Mode }) {
           setError(result.error.message || "Could not create account.");
           return;
         }
-        window.location.href = "/verify-email";
+        const next = new URLSearchParams(window.location.search).get("next") || "/account";
+        window.location.href = next;
+        return;
+      }
+
+      if (mode === "reset" && token) {
+        const result = await authClient.resetPassword({
+          newPassword: password,
+          token,
+        });
+        if (result.error) {
+          setError(result.error.message || "Could not reset password.");
+          return;
+        }
+        window.location.href = "/sign-in";
         return;
       }
 
@@ -68,19 +82,21 @@ export function AuthForm({ mode }: { mode: Mode }) {
       {mode === "sign-up" ? (
         <Field label={t("name")} name="name" autoComplete="name" required />
       ) : null}
-      <Field
-        label={t("email")}
-        name="email"
-        type="email"
-        autoComplete="email"
-        required
-      />
-      {mode !== "reset" ? (
+      {mode === "reset" && token ? null : (
+        <Field
+          label={t("email")}
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+        />
+      )}
+      {mode !== "reset" || token ? (
         <Field
           label={t("password")}
           name="password"
           type="password"
-          autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
+          autoComplete={mode === "sign-up" || token ? "new-password" : "current-password"}
           minLength={10}
           required
           hint={mode === "sign-up" ? t("passwordHint") : undefined}

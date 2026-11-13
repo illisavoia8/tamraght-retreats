@@ -75,6 +75,13 @@ export async function releaseHold(holdId: string) {
   });
 }
 
+export async function consumeHold(holdId: string) {
+  await prisma.inventoryHold.updateMany({
+    where: { id: holdId, status: "ACTIVE" },
+    data: { status: "CONSUMED" },
+  });
+}
+
 export async function takeInventory(input: {
   editionId: string;
   pricingOptionId?: string | null;

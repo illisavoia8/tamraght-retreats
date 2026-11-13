@@ -50,6 +50,7 @@ model User {
   reviewedRetreats           Retreat[]                 @relation("RetreatReviewer")
   reviewedRevisions          RetreatRevision[]         @relation("RevisionReviewer")
   moderatedReviews           Review[]                  @relation("ReviewModerator")
+  reviewedWelfare            AnimalWelfareDeclaration[] @relation("WelfareReviewer")
   journalPosts               JournalPost[]
   emailDispatches            EmailDispatch[]
   recordedTransfers          Transfer[]                @relation("TransferRecorder")
@@ -128,6 +129,19 @@ enum OrganizerStatus {
   SUSPENDED
 }
 
+enum AnimalWelfareStatus {
+  NOT_SUBMITTED
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum EditionAvailability {
+  AVAILABLE
+  UNAVAILABLE
+}
+
 enum ApplicationStatus {
   DRAFT
   SUBMITTED
@@ -149,10 +163,23 @@ model OrganizerProfile {
   specialties    String[]
   website        String?
   instagram      String?
-  locationLabel  String?
+  facebook       String?
+  contactEmail   String?
+  phone          String?
+  whatsapp       String?
+  locationLabel  String?         @default("Tamraght, Morocco")
   profileImageId String?
   logoImageId    String?
   status         OrganizerStatus @default(DRAFT)
+  adminReviewNotes String?
+  rejectedReason String?
+  suspendedReason String?
+  animalWelfareStatus          AnimalWelfareStatus @default(NOT_SUBMITTED)
+  animalWelfareAcceptedAt      DateTime?
+  animalWelfareAcceptedByName  String?
+  animalWelfareVersion         String?
+  animalWelfareReviewedAt      DateTime?
+  animalWelfareReviewedById    String?
   isDemo         Boolean         @default(false)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
@@ -177,9 +204,25 @@ model OrganizerProfile {
   listingPublications    ListingPublication[]
   transfers              Transfer[]
   statements             Statement[]
+  images                 OrganizerImage[]
+  welfareDeclarations    AnimalWelfareDeclaration[]
 
   @@index([status])
   @@map("organizer_profiles")
+}
+
+model OrganizerImage {
+  id          String           @id @default(cuid())
+  organizerId String
+  organizer   OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  storageKey  String
+  role        ImageRole        @default(GALLERY)
+  alt         String?
+  sortOrder   Int              @default(0)
+  createdAt   DateTime         @default(now())
+
+  @@index([organizerId, role])
+  @@map("organizer_images")
 }
 
 model OrganizerLegalProfile {
@@ -328,8 +371,10 @@ enum RetreatStatus {
   DRAFT
   SUBMITTED
   IN_REVIEW
+  PENDING_REVIEW
   CHANGES_REQUESTED
   PUBLISHED
+  REJECTED
   SUSPENDED
   ARCHIVED
 }
@@ -452,6 +497,13 @@ model Retreat {
   isListed             Boolean          @default(false)
   editorialApproved    Boolean          @default(false)
   animalTourism        Boolean          @default(false)
+  groupSizeMin         Int?
+  groupSizeMax         Int?
+  animalWelfareStatus          AnimalWelfareStatus @default(NOT_SUBMITTED)
+  animalWelfareConfirmedAt     DateTime?
+  animalWelfareConfirmedByName String?
+  animalWelfareReviewedAt      DateTime?
+  animalWelfareReviewedById    String?
   publishedAt          DateTime?
   submittedAt          DateTime?
   reviewNotes          String?
@@ -511,6 +563,7 @@ model Retreat {
   reviews              Review[]
   enquiries            Enquiry[]
   listingPublications  ListingPublication[]
+  welfareDeclarations  AnimalWelfareDeclaration[]
 
   @@index([status, isListed, isFeatured])
   @@index([organizerId])
@@ -556,6 +609,7 @@ model RetreatEdition {
   heldSpots        Int             @default(0)
   minParticipants  Int             @default(1)
   status           EditionStatus   @default(SCHEDULED)
+  availability     EditionAvailability @default(AVAILABLE)
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
@@ -792,6 +846,11 @@ model MediaAsset {
 
 enum EnquiryStatus {
   NEW
+  CONTACTED
+  IN_REVIEW
+  APPROVED
+  DECLINED
+  CONFIRMED
   IN_PROGRESS
   AVAILABILITY_CONFIRMED
   SUMMARY_SENT
@@ -816,6 +875,8 @@ model Enquiry {
   name            String
   email           String
   phone           String?
+  country         String?
+  whatsapp        String?
   guests          Int              @default(1)
   selectedRoom    String?
   datesLabel      String?
@@ -823,6 +884,10 @@ model Enquiry {
   message         String
   status          EnquiryStatus    @default(NEW)
   organizerReply  String?
+  adminNotes      String?
+  termsAcceptedAt DateTime?
+  animalWelfareAcceptedAt DateTime?
+  duplicateKey    String?
   bookingId       String?
   isDemo          Boolean          @default(false)
   createdAt       DateTime         @default(now())
@@ -830,7 +895,34 @@ model Enquiry {
 
   @@index([organizerId, status])
   @@index([retreatId])
+  @@index([userId, status])
+  @@index([email, createdAt])
   @@map("enquiries")
+}
+
+model AnimalWelfareDeclaration {
+  id                 String                 @id @default(cuid())
+  organizerId        String?
+  organizer          OrganizerProfile?      @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  retreatId          String?
+  retreat            Retreat?               @relation(fields: [retreatId], references: [id], onDelete: Cascade)
+  acceptedAt         DateTime
+  acceptedByUserId   String
+  acceptedByName     String
+  version            String
+  statements         Json
+  adminReviewedAt    DateTime?
+  adminReviewedById  String?
+  adminReviewedBy    User?                  @relation("WelfareReviewer", fields: [adminReviewedById], references: [id])
+  complianceStatus   AnimalWelfareStatus    @default(PENDING_REVIEW)
+  rejectionReason    String?
+  suspensionReason   String?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  @@index([organizerId, complianceStatus])
+  @@index([retreatId, complianceStatus])
+  @@map("animal_welfare_declarations")
 }
 
 model ContactMessage {

@@ -21,7 +21,8 @@ export default async function AccountMessagesPage() {
         <PortalNav
           items={[
             { href: "/account", label: "Overview" },
-            { href: "/account/bookings", label: "Bookings" },
+            { href: "/account/requests", label: "Requests" },
+            { href: "/account/favorites", label: "Favorites" },
             { href: "/account/messages", label: "Messages", current: true },
           ]}
         />

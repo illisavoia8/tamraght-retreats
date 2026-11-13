@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Culture retreat placeholder">
+  <rect width="800" height="500" fill="#FFF0E5"/>
+  <rect y="340" width="800" height="160" fill="#FFC49A"/>
+  <path d="M150 340 L400 90 L650 340 Z" fill="#E5007D"/>
+  <path d="M230 340 L400 150 L570 340 Z" fill="#B80063"/>
+  <rect x="360" y="250" width="80" height="90" fill="#FFF0E5"/>
+  <circle cx="680" cy="90" r="36" fill="#FF7900"/>
+</svg>

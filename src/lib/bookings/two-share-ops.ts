@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { dispatchEmail } from "@/lib/email/dispatch";
@@ -20,6 +21,7 @@ import {
 } from "@/lib/payments/two-share";
 import { getCommercialConfig } from "@/lib/settings";
 import { formatMoney } from "@/lib/utils";
+import { consumeHold } from "@/lib/bookings/inventory";
 
 function isoDate(value: Date | null | undefined) {
   return value ? value.toISOString().slice(0, 10) : "—";
@@ -28,9 +30,9 @@ function isoDate(value: Date | null | undefined) {
 function snapshotWithTiming(
   existing: unknown,
   extra: Record<string, unknown>,
-) {
+): Prisma.InputJsonValue {
   const base = existing && typeof existing === "object" ? { ...(existing as Record<string, unknown>) } : {};
-  return { ...base, ...extra };
+  return { ...base, ...extra } as Prisma.InputJsonValue;
 }
 
 async function loadBooking(bookingId: string) {
@@ -135,6 +137,9 @@ export async function sendBookingSummary(bookingId: string, actorId: string) {
 
 export async function recordGuestAcceptedSummary(bookingId: string, actorId: string) {
   const booking = await loadBooking(bookingId);
+  if (booking.enquiryLifecycle === ENQUIRY_LIFECYCLE.ENQUIRY && booking.status === "REQUESTED") {
+    throw new Error("Availability must be confirmed before the guest accepts the summary.");
+  }
   const config = await getCommercialConfig();
   const asOf = new Date();
   const schedule = computeTwoShareSchedule({
@@ -178,6 +183,13 @@ export async function recordGuestAcceptedSummary(bookingId: string, actorId: str
     entity: "Booking",
     entityId: bookingId,
     metadata: schedule,
+  });
+  await notifyUser({
+    userId: booking.organizer.userId,
+    type: "booking",
+    title: "Guest accepted the summary",
+    body: booking.publicRef,
+    href: `/host/bookings/${bookingId}`,
   });
 }
 
@@ -228,7 +240,25 @@ export async function sendPlatformShareInstructions(bookingId: string, actorId: 
       enquiryLifecycle: ENQUIRY_LIFECYCLE.PLATFORM_INSTRUCTIONS_SENT,
       platformInstructionsSentAt: new Date(),
       platformShareStatus: SHARE_STATUS.INSTRUCTIONS_SENT,
+      financialSnapshot: snapshotWithTiming(booking.financialSnapshot, {
+        platformBank: {
+          accountHolder: bank.accountHolder,
+          iban: bank.iban,
+          bic: bank.bic,
+          bankName: bank.bankName,
+          currency: bank.currency,
+          feesFxRules: bank.feesFxRules,
+          sentAt: new Date().toISOString(),
+        },
+      }),
     },
+  });
+  await notifyUser({
+    userId: booking.guestId,
+    type: "payment",
+    title: "20% payment instructions",
+    body: booking.publicRef,
+    href: `/account/bookings/${bookingId}`,
   });
   await writeAudit({
     actorId,
@@ -304,6 +334,13 @@ export async function verifyPlatformShare(bookingId: string, actorId: string, fo
     title: held && !booking.bothPaymentsDueImmediately ? "20% verified — reservation held" : "20% verified — awaiting remaining verification",
     body: booking.publicRef,
     href: `/host/bookings/${bookingId}`,
+  });
+  await notifyUser({
+    userId: booking.guestId,
+    type: "payment",
+    title: "20% payment verified",
+    body: booking.publicRef,
+    href: `/account/bookings/${bookingId}`,
   });
 }
 
@@ -387,11 +424,29 @@ export async function verifyOrganizerShare(bookingId: string, actorId: string, f
       heldPendingPlatformShare: !isConfirmedHold(next),
     },
   });
+  if (confirmable) {
+    const hold = await prisma.inventoryHold.findUnique({ where: { bookingId } });
+    if (hold) await consumeHold(hold.id);
+  }
   await writeAudit({
     actorId,
     action: "booking.organizer_share_verified",
     entity: "Booking",
     entityId: bookingId,
+  });
+  await notifyUser({
+    userId: booking.guestId,
+    type: "payment",
+    title: confirmable ? "Booking confirmed" : "80% payment verified",
+    body: booking.publicRef,
+    href: `/account/bookings/${bookingId}`,
+  });
+  await notifyUser({
+    userId: booking.organizer.userId,
+    type: "booking",
+    title: confirmable ? "Booking confirmed" : "80% payment verified",
+    body: booking.publicRef,
+    href: `/host/bookings/${bookingId}`,
   });
 }
 
@@ -410,25 +465,40 @@ export async function confirmHeldBooking(bookingId: string, actorId: string) {
         : "The 20% company payment must be manually verified before this reservation is a confirmed hold.",
     );
   }
+  const confirmed =
+    booking.bothPaymentsDueImmediately || booking.organizerShareStatus === SHARE_STATUS.VERIFIED;
   await prisma.booking.update({
     where: { id: bookingId },
     data: {
-      status: booking.bothPaymentsDueImmediately || booking.organizerShareStatus === SHARE_STATUS.VERIFIED
-        ? "CONFIRMED"
-        : "HOLD",
+      status: confirmed ? "CONFIRMED" : "HOLD",
       confirmedAt: new Date(),
-      enquiryLifecycle:
-        booking.bothPaymentsDueImmediately || booking.organizerShareStatus === SHARE_STATUS.VERIFIED
-          ? ENQUIRY_LIFECYCLE.CONFIRMED
-          : ENQUIRY_LIFECYCLE.HELD,
+      enquiryLifecycle: confirmed ? ENQUIRY_LIFECYCLE.CONFIRMED : ENQUIRY_LIFECYCLE.HELD,
       heldPendingPlatformShare: false,
     },
   });
+  if (confirmed) {
+    const hold = await prisma.inventoryHold.findUnique({ where: { bookingId } });
+    if (hold) await consumeHold(hold.id);
+  }
   await writeAudit({
     actorId,
     action: "booking.confirmed_per_agreement",
     entity: "Booking",
     entityId: bookingId,
+  });
+  await notifyUser({
+    userId: booking.guestId,
+    type: "booking",
+    title: confirmed ? "Booking confirmed" : "Reservation held",
+    body: booking.publicRef,
+    href: `/account/bookings/${bookingId}`,
+  });
+  await notifyUser({
+    userId: booking.organizer.userId,
+    type: "booking",
+    title: confirmed ? "Booking confirmed" : "Reservation held",
+    body: booking.publicRef,
+    href: `/host/bookings/${bookingId}`,
   });
   await dispatchEmail({
     template: "booking_accepted",

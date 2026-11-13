@@ -115,15 +115,13 @@ export async function reviewRetreat(retreatId: string, formData: FormData) {
   if (!retreat) return { error: "Retreat not found" };
 
   if (decision === "APPROVE") {
-    const publication = await ensureListingPublication(retreatId, session.user.id);
-    const feeOk = ["PAID", "EXEMPT", "WAIVED", "NOT_REQUIRED"].includes(publication.status);
-    if (feeOk && !publication.periodStart) {
-      await activateListingPeriod(publication.id);
+    if (retreat.organizer.status !== "APPROVED") {
+      return { error: "Approve the organizer before publishing this listing." };
     }
-    await publishRetreat(retreatId, session.user.id, feeOk);
+    await publishRetreat(retreatId, session.user.id, true);
     await prisma.retreat.update({
       where: { id: retreatId },
-      data: { reviewNotes: note },
+      data: { reviewNotes: note, listingFeeExempt: true },
     });
     await dispatchEmail({
       template: "retreat_approved",
@@ -132,7 +130,7 @@ export async function reviewRetreat(retreatId: string, formData: FormData) {
       entity: "Retreat",
       entityId: retreatId,
       idempotencyKey: `retreat-approved-${retreatId}`,
-      html: `<p>${retreat.title} received editorial approval.${feeOk ? " It can appear in the catalogue." : " It will appear after the listing publication fee is recorded."} Paying a fee never replaces editorial review.</p>`,
+      html: `<p>${retreat.title} received editorial approval and can appear in the catalogue. This is not a payment confirmation. Editorial review is separate from any later payment.</p>`,
     });
   } else if (decision === "CHANGES") {
     await prisma.retreat.update({
@@ -158,7 +156,7 @@ export async function reviewRetreat(retreatId: string, formData: FormData) {
     await prisma.retreat.update({
       where: { id: retreatId },
       data: {
-        status: "ARCHIVED",
+        status: "REJECTED",
         reviewNotes: note,
         isListed: false,
         editorialApproved: false,
@@ -215,11 +213,17 @@ export async function saveFinanceSettings(formData: FormData) {
   for (const [key, value] of pairs) {
     await setSetting(key, value);
   }
+  const redacted = Object.fromEntries(
+    pairs.map(([key, value]) => [
+      key,
+      key.includes("iban") || key.includes("bic") ? (value ? "[set]" : "[empty]") : value,
+    ]),
+  );
   await writeAudit({
     actorId: session.user.id,
     action: "settings.finance_updated",
     entity: "PlatformSetting",
-    metadata: Object.fromEntries(pairs),
+    metadata: redacted,
   });
   revalidatePath("/admin/finance");
   return { ok: true };

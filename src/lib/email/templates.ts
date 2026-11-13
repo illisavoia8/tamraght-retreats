@@ -34,7 +34,7 @@ export function brandedEmail({ title, body }: { title: string; body: string }) {
             </tr>
             <tr>
               <td style="background:${FUCHSIA};padding:16px 28px;font-size:12px;font-family:'Montserrat',Arial,Helvetica,sans-serif;color:#ffffff;">
-                Tamraght Retreats · marketplace booking records · paid split when a compatible provider is live
+                Tamraght Retreats · private preview · requests are not bookings or payments
               </td>
             </tr>
           </table>

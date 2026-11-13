@@ -2,15 +2,14 @@ import { Link } from "@/i18n/navigation";
 import { formatDateRange, lowestPrice } from "@/lib/format";
 import { formatMoney } from "@/lib/utils";
 import { publicImageSrc } from "@/lib/uploads";
-import { ContactToBook } from "@/components/bookings/contact-to-book";
-import { getOfficialBookingEmail, retreatPublicUrl } from "@/lib/email/booking-contact";
+import { ButtonLink } from "@/components/ui/button";
 
 type CardRetreat = {
   slug: string;
   title: string;
   shortDescription: string | null;
   locationLabel: string;
-  organizer: { displayName: string };
+  organizer: { displayName: string; slug?: string };
   images: Array<{ storageKey: string; role: string }>;
   editions: Array<{
     startDate: Date;
@@ -24,7 +23,6 @@ export function RetreatCard({ retreat }: { retreat: CardRetreat }) {
   const cover = retreat.images.find((image) => image.role === "COVER") ?? retreat.images[0];
   const next = retreat.editions[0];
   const price = lowestPrice(retreat.editions);
-  const email = getOfficialBookingEmail();
 
   return (
     <article className="flex flex-col overflow-hidden rounded-3xl bg-card shadow-sm ring-1 ring-line transition hover:-translate-y-0.5">
@@ -56,13 +54,9 @@ export function RetreatCard({ retreat }: { retreat: CardRetreat }) {
         </div>
       </Link>
       <div className="px-5 pb-5">
-        <ContactToBook
-          compact
-          email={email}
-          title={retreat.title}
-          url={retreatPublicUrl(retreat.slug)}
-          dates={next ? formatDateRange(next.startDate, next.endDate) : undefined}
-        />
+        <ButtonLink href={`/retreats/${retreat.slug}/request`} variant="primary">
+          Request this retreat
+        </ButtonLink>
       </div>
     </article>
   );

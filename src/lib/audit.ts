@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
 export async function writeAudit(input: {
@@ -13,7 +14,7 @@ export async function writeAudit(input: {
       action: input.action,
       entity: input.entity,
       entityId: input.entityId ?? undefined,
-      metadata: input.metadata,
+      metadata: input.metadata as Prisma.InputJsonValue | undefined,
     },
   });
 }

@@ -18,7 +18,7 @@ export function SearchPanel({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const params = new URLSearchParams();
-    for (const key of ["category", "start", "end", "guests"] as const) {
+    for (const key of ["type", "destination", "start", "end", "guests"] as const) {
       const value = String(data.get(key) || "");
       if (value && !(key === "guests" && value === "1")) {
         params.set(key, value);
@@ -37,7 +37,7 @@ export function SearchPanel({
       }
     >
       <Field label="Category">
-        <select name="category" className="bg-transparent text-sm outline-none">
+        <select name="type" className="bg-transparent text-sm outline-none">
           <option value="">All categories</option>
           {categories.map((category) => (
             <option key={category.slug} value={category.slug}>
@@ -45,6 +45,9 @@ export function SearchPanel({
             </option>
           ))}
         </select>
+      </Field>
+      <Field label="Destination">
+        <input name="destination" placeholder="Tamraght" className="bg-transparent text-sm outline-none" />
       </Field>
       <Field label="From">
         <input type="date" name="start" className="bg-transparent text-sm outline-none" />

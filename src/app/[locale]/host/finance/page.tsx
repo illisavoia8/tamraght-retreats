@@ -19,6 +19,8 @@ import { organizerAgreementAccepted } from "@/lib/payments/two-share";
 import { acceptCommercialAgreement } from "@/actions/organizer";
 
 export default async function HostFinancePage() {
+  const { paymentsVisibleToUsers } = await import("@/lib/mvp");
+  if (!paymentsVisibleToUsers()) redirect("/host");
   const session = await requireSession();
   if (!session) redirect("/sign-in");
   const organizer = await prisma.organizerProfile.findUnique({

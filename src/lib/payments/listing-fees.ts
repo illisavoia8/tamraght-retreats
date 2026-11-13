@@ -151,6 +151,8 @@ export async function activateListingPeriod(publicationId: string) {
 export async function listingAllowsPublic(retreatId: string) {
   const retreat = await prisma.retreat.findUnique({ where: { id: retreatId } });
   if (!retreat?.editorialApproved || retreat.status !== "PUBLISHED") return false;
+  const { paymentsVisibleToUsers } = await import("@/lib/mvp");
+  if (!paymentsVisibleToUsers()) return true;
   const publication = await currentListingPublication(retreatId);
   if (!publication) return false;
   if (!listingFeeSatisfied(publication.status)) return false;

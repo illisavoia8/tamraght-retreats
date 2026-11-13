@@ -14,6 +14,8 @@ export default async function HostBookingsPage({
 }) {
   const session = await requireSession();
   if (!session) redirect("/sign-in");
+  const { paymentsVisibleToUsers } = await import("@/lib/mvp");
+  if (!paymentsVisibleToUsers()) redirect("/host/requests");
   await expireHolds();
   const organizer = await prisma.organizerProfile.findUnique({ where: { userId: session.user.id } });
   if (!organizer) redirect("/host");

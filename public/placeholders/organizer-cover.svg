@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" role="img" aria-label="Organizer cover placeholder">
+  <rect width="1200" height="420" fill="#FFF0E5"/>
+  <path d="M0 260 C180 180 320 320 500 230 C700 130 900 300 1200 200 L1200 420 L0 420 Z" fill="#E5007D"/>
+  <path d="M0 320 C250 250 480 380 720 280 C940 190 1080 340 1200 280 L1200 420 L0 420 Z" fill="#B80063"/>
+  <circle cx="160" cy="90" r="48" fill="#FF7900"/>
+</svg>

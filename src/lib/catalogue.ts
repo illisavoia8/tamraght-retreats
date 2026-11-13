@@ -1,8 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { availableEditionWhere, syncExpiredAvailability } from "@/lib/availability";
+import { languageAliases } from "@/lib/languages";
 
 export type CatalogueFilters = {
+  type?: string;
   category?: string;
+  destination?: string;
+  month?: string;
   start?: string;
   end?: string;
   guests?: string;
@@ -24,7 +29,10 @@ export const PAGE_SIZE = 9;
 
 export function hasActiveFilters(filters: CatalogueFilters) {
   return Boolean(
-    filters.category ||
+    filters.type ||
+      filters.category ||
+      filters.destination ||
+      filters.month ||
       filters.start ||
       filters.end ||
       (filters.guests && Number(filters.guests) > 1) ||
@@ -39,6 +47,30 @@ export function hasActiveFilters(filters: CatalogueFilters) {
       filters.transfer ||
       filters.cancellation,
   );
+}
+
+export function catalogueQuery(filters: CatalogueFilters) {
+  const params = new URLSearchParams();
+  const keys: Array<keyof CatalogueFilters> = [
+    "type",
+    "category",
+    "destination",
+    "month",
+    "start",
+    "end",
+    "guests",
+    "priceMin",
+    "priceMax",
+    "durationMin",
+    "durationMax",
+    "language",
+    "sort",
+  ];
+  for (const key of keys) {
+    const value = filters[key];
+    if (value && !(key === "guests" && value === "1")) params.set(key, value);
+  }
+  return params;
 }
 
 function num(value?: string) {
@@ -56,12 +88,35 @@ function date(value?: string) {
 export function listedWhere(): Prisma.RetreatWhereInput {
   return {
     isListed: true,
-    animalTourism: false,
+    editorialApproved: true,
     status: "PUBLISHED",
+    organizer: { status: "APPROVED" },
   };
 }
 
+export function isPubliclyListed(retreat: {
+  isListed: boolean;
+  editorialApproved: boolean;
+  status: string;
+  organizer?: { status: string } | null;
+}) {
+  return (
+    retreat.isListed === true &&
+    retreat.editorialApproved === true &&
+    retreat.status === "PUBLISHED" &&
+    (!retreat.organizer || retreat.organizer.status === "APPROVED")
+  );
+}
+
+export async function findPublicRetreatBySlug(slug: string) {
+  return prisma.retreat.findFirst({
+    where: { slug, ...listedWhere() },
+    select: { id: true, slug: true },
+  });
+}
+
 export async function searchRetreats(filters: CatalogueFilters) {
+  await syncExpiredAvailability();
   const page = Math.max(1, num(filters.page) ?? 1);
   const guests = num(filters.guests);
   const priceMin = num(filters.priceMin);
@@ -75,14 +130,18 @@ export async function searchRetreats(filters: CatalogueFilters) {
     ...listedWhere(),
   };
 
-  if (filters.category) {
-    where.category = { slug: filters.category, isActive: true };
+  const type = filters.type || filters.category;
+  if (type) {
+    where.category = { slug: type, isActive: true };
+  }
+  if (filters.destination) {
+    where.locationLabel = { contains: filters.destination, mode: "insensitive" };
   }
   if (filters.level) {
     where.level = filters.level as never;
   }
   if (filters.language) {
-    where.languages = { has: filters.language };
+    where.languages = { hasSome: languageAliases(filters.language) };
   }
   if (filters.room) {
     where.roomStyle = filters.room as never;
@@ -97,16 +156,22 @@ export async function searchRetreats(filters: CatalogueFilters) {
   }
 
   const editionFilter: Prisma.RetreatEditionWhereInput = {
-    status: "SCHEDULED",
+    ...availableEditionWhere(),
   };
-  if (start && end) {
-    editionFilter.startDate = { gte: start };
-    editionFilter.endDate = { lte: end };
-  } else if (start) {
-    editionFilter.startDate = { gte: start };
-  } else if (end) {
+  const startDateFilter: Prisma.DateTimeFilter = { ...(editionFilter.startDate as Prisma.DateTimeFilter) };
+  if (filters.month && /^\d{4}-\d{2}$/.test(filters.month)) {
+    const [year, month] = filters.month.split("-").map(Number);
+    startDateFilter.gte = new Date(Date.UTC(year, month - 1, 1));
+    startDateFilter.lte = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
+  }
+  if (start) {
+    const currentMin = startDateFilter.gte ? new Date(startDateFilter.gte) : start;
+    startDateFilter.gte = currentMin > start ? currentMin : start;
+  }
+  if (end) {
     editionFilter.endDate = { lte: end };
   }
+  editionFilter.startDate = startDateFilter;
   if (durationMin || durationMax) {
     editionFilter.days = { gte: durationMin, lte: durationMax };
   }
@@ -150,7 +215,7 @@ export async function searchRetreats(filters: CatalogueFilters) {
         images: { orderBy: { sortOrder: "asc" } },
         inclusions: true,
         editions: {
-          where: { status: "SCHEDULED" },
+          where: availableEditionWhere(),
           orderBy: { startDate: "asc" },
           include: { pricingOptions: { orderBy: { sortOrder: "asc" } } },
         },
@@ -174,4 +239,14 @@ export async function publishedCategories() {
     },
     orderBy: { sortOrder: "asc" },
   });
+}
+
+export async function publishedDestinations() {
+  const rows = await prisma.retreat.findMany({
+    where: listedWhere(),
+    select: { locationLabel: true },
+    distinct: ["locationLabel"],
+    orderBy: { locationLabel: "asc" },
+  });
+  return rows.map((row) => row.locationLabel).filter(Boolean);
 }

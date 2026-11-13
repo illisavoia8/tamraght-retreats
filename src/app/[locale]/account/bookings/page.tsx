@@ -5,8 +5,10 @@ import { requireSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { Link } from "@/i18n/navigation";
 import { StatusBadge } from "@/components/ui/panel";
+import { paymentsVisibleToUsers } from "@/lib/mvp";
 
 export default async function AccountBookingsPage() {
+  if (!paymentsVisibleToUsers()) redirect("/account/requests");
   const session = await requireSession();
   if (!session) redirect("/sign-in?next=/account/bookings");
   const bookings = await prisma.booking.findMany({
@@ -50,7 +52,10 @@ export default async function AccountBookingsPage() {
                 <td className="p-3">
                   <StatusBadge>{booking.status}</StatusBadge>
                 </td>
-                <td className="p-3">{booking.paymentStatus}</td>
+                <td className="p-3">
+                  {booking.paymentStatus}
+                  {booking.enquiryLifecycle ? ` · ${booking.enquiryLifecycle}` : ""}
+                </td>
                 <td className="p-3">
                   {booking.payByAt ? booking.payByAt.toISOString().slice(0, 10) : "—"}
                 </td>

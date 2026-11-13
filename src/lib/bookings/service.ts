@@ -5,7 +5,7 @@ import { nextBookingRef, nextEnquiryRef } from "@/lib/refs";
 import { notifyUser } from "@/lib/notify";
 import { dispatchEmail } from "@/lib/email/dispatch";
 import { buildQuote, decimalToNumber } from "@/lib/payments/commissions";
-import { expireHolds, releaseHold, spotsForBooking, takeInventory } from "@/lib/bookings/inventory";
+import { ACTIVE_BOOKING, expireHolds, releaseHold, spotsForBooking, takeInventory } from "@/lib/bookings/inventory";
 import { env } from "@/lib/env";
 import { guestPaymentPublicCopy, guestPaymentTimingCopy } from "@/lib/payments/copy";
 import {
@@ -113,7 +113,21 @@ export async function createBooking(input: CreateBookingInput) {
     startDate: edition.startDate,
     windowDays: config.balanceDueDaysBefore,
   });
-  const expiresAt = hoursFromNow(retreat.requestPayByHours);
+  const expiresAt = hoursFromNow(
+    retreat.bookingMode === "INSTANT" ? retreat.instantPayByHours : retreat.requestPayByHours,
+  );
+
+  const alreadyOpen = await prisma.booking.findFirst({
+    where: {
+      guestId: input.guestId,
+      editionId: edition.id,
+      status: { in: [...ACTIVE_BOOKING] },
+    },
+    select: { publicRef: true },
+  });
+  if (alreadyOpen) {
+    throw new Error(`You already have an open booking ${alreadyOpen.publicRef} for these dates.`);
+  }
 
   const hold = await takeInventory({
     editionId: edition.id,
@@ -124,6 +138,7 @@ export async function createBooking(input: CreateBookingInput) {
 
   try {
     const publicRef = await nextBookingRef();
+    const instant = retreat.bookingMode === "INSTANT";
     const booking = await prisma.booking.create({
       data: {
         publicRef,
@@ -134,10 +149,10 @@ export async function createBooking(input: CreateBookingInput) {
         pricingOptionId: option.id,
         roomId: input.roomId || option.roomId,
         guestCount: input.guestCount,
-        status: "REQUESTED",
-        paymentStatus: "UNPAID",
+        status: instant ? "AWAITING_PAYMENT" : "REQUESTED",
+        paymentStatus: instant ? (schedule.bothPaymentsDueImmediately ? "UNPAID" : "DEPOSIT_DUE") : "UNPAID",
         transferStatus: "NOT_APPLICABLE",
-        mode: "REQUEST",
+        mode: retreat.bookingMode,
         paymentSchedule: retreat.paymentSchedule,
         currency: option.currency,
         packageAmount: quote.packageAmount,
@@ -172,10 +187,12 @@ export async function createBooking(input: CreateBookingInput) {
         platformPaymentReference: platformPaymentReference(publicRef),
         bothPaymentsDueImmediately: schedule.bothPaymentsDueImmediately,
         balanceDueDaysBeforeSnapshot: schedule.windowDays,
-        heldPendingPlatformShare: false,
+        heldPendingPlatformShare: instant,
         platformShareDueAt: schedule.platformShareDueAt,
         organizerShareDueAt: schedule.organizerShareDueAt,
-        enquiryLifecycle: ENQUIRY_LIFECYCLE.ENQUIRY,
+        enquiryLifecycle: instant ? ENQUIRY_LIFECYCLE.GUEST_ACCEPTED : ENQUIRY_LIFECYCLE.ENQUIRY,
+        guestAcceptedSummaryAt: instant ? new Date() : null,
+        acceptedAt: instant ? new Date() : null,
         platformShareFiscalLabel: config.platformShareFiscalLabel || "platform 20% share",
         cancellationPolicySnapshot: retreat.cancellationPolicy?.description,
         retreatSnapshot: {
@@ -267,49 +284,75 @@ export async function createBooking(input: CreateBookingInput) {
       data: { bookingId: booking.id },
     });
 
+    await prisma.conversation.upsert({
+      where: { bookingId: booking.id },
+      update: {},
+      create: {
+        bookingId: booking.id,
+        guestId: input.guestId,
+        organizerId: retreat.organizerId,
+      },
+    });
+
     await writeAudit({
       actorId: input.guestId,
-      action: "booking.enquired",
+      action: instant ? "booking.instant_requested" : "booking.enquired",
       entity: "Booking",
       entityId: booking.id,
-      metadata: { publicRef, editionId: edition.id },
+      metadata: { publicRef, editionId: edition.id, mode: retreat.bookingMode },
     });
 
     await notifyUser({
       userId: retreat.organizer.userId,
       type: "booking",
-      title: "New booking enquiry",
+      title: instant ? "New booking (spots held)" : "New booking request",
       body: publicRef,
       href: `/host/bookings/${booking.id}`,
     });
     await notifyUser({
       userId: input.guestId,
       type: "booking",
-      title: "Enquiry recorded",
+      title: instant ? "Booking recorded — payment next" : "Request recorded",
       body: publicRef,
       href: `/account/bookings/${booking.id}`,
     });
+    const admins = await prisma.user.findMany({ where: { isAdmin: true, status: "ACTIVE" }, select: { id: true } });
+    await Promise.all(
+      admins.map((admin) =>
+        notifyUser({
+          userId: admin.id,
+          type: "booking",
+          title: "Booking needs follow-up",
+          body: publicRef,
+          href: `/admin/bookings`,
+        }),
+      ),
+    );
 
     const guest = await prisma.user.findUnique({ where: { id: input.guestId } });
     if (guest) {
       await dispatchEmail({
         template: "booking_request",
         to: guest.email,
-        subject: `Enquiry ${publicRef} received`,
+        subject: instant ? `Booking ${publicRef} recorded` : `Request ${publicRef} received`,
         entity: "Booking",
         entityId: booking.id,
         idempotencyKey: `booking-guest-${booking.id}`,
-        html: `<p>Your enquiry ${publicRef} is recorded. This is not a confirmed hold and not a payment.</p><p>${guestPaymentTimingCopy(config.balanceDueDaysBefore)}</p><p><a href="${env.siteUrl}/account/bookings/${booking.id}">View booking</a></p>`,
+        html: instant
+          ? `<p>Your booking ${publicRef} is recorded. Spots are held while we send payment instructions. Email is not payment confirmation.</p><p>${guestPaymentTimingCopy(config.balanceDueDaysBefore)}</p><p><a href="${env.siteUrl}/account/bookings/${booking.id}">View booking</a></p>`
+          : `<p>Your request ${publicRef} is recorded. This is not a confirmed hold and not a payment. Availability still needs confirmation.</p><p>${guestPaymentTimingCopy(config.balanceDueDaysBefore)}</p><p><a href="${env.siteUrl}/account/bookings/${booking.id}">View booking</a></p>`,
       });
     }
     await dispatchEmail({
       template: "booking_request",
       to: retreat.organizer.user.email,
-      subject: `Enquiry ${publicRef}`,
+      subject: instant ? `Booking ${publicRef}` : `Request ${publicRef}`,
       entity: "Booking",
       entityId: booking.id,
       idempotencyKey: `booking-host-${booking.id}`,
-      html: `<p>${publicRef} needs availability confirmation. Email is not a confirmed booking.</p><p><a href="${env.siteUrl}/host/bookings/${booking.id}">Open booking</a></p>`,
+      html: instant
+        ? `<p>${publicRef} is recorded with spots held. Send or wait for 20% payment instructions. Email is not a confirmed payment.</p><p><a href="${env.siteUrl}/host/bookings/${booking.id}">Open booking</a></p>`
+        : `<p>${publicRef} needs availability confirmation. Email is not a confirmed booking.</p><p><a href="${env.siteUrl}/host/bookings/${booking.id}">Open booking</a></p>`,
     });
 
     return booking;
@@ -413,7 +456,7 @@ export async function declineRequest(bookingId: string, organizerUserId: string,
 export async function cancelBooking(bookingId: string, actorId: string, reason?: string) {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    include: { hold: true, guest: true },
+    include: { hold: true, guest: true, organizer: { include: { user: true } } },
   });
   if (!booking) throw new Error("Booking not found");
   await prisma.booking.update({
@@ -429,6 +472,20 @@ export async function cancelBooking(bookingId: string, actorId: string, reason?:
     entity: "Booking",
     entityId: bookingId,
     metadata: { reason },
+  });
+  await notifyUser({
+    userId: booking.organizer.userId,
+    type: "booking",
+    title: "Booking cancelled",
+    body: booking.publicRef,
+    href: `/host/bookings/${bookingId}`,
+  });
+  await notifyUser({
+    userId: booking.guestId,
+    type: "booking",
+    title: "Booking cancelled",
+    body: booking.publicRef,
+    href: `/account/bookings/${bookingId}`,
   });
   await dispatchEmail({
     template: "cancellation",

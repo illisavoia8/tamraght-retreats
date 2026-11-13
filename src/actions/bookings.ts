@@ -68,9 +68,48 @@ export async function placeBooking(formData: FormData) {
       guests: companions,
     });
     revalidatePath("/account/bookings");
+    revalidatePath("/host/bookings");
+    revalidatePath("/admin/bookings");
+    revalidatePath(`/retreats`);
     return { ok: true, id: booking.id, ref: booking.publicRef };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Booking failed" };
+  }
+}
+
+export async function guestAcceptSummary(bookingId: string) {
+  const session = await requireSession();
+  if (!session) return { error: "Sign in required" };
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  if (!booking || booking.guestId !== session.user.id) return { error: "Forbidden" };
+  try {
+    const { recordGuestAcceptedSummary } = await import("@/lib/bookings/two-share-ops");
+    await recordGuestAcceptedSummary(bookingId, session.user.id);
+    revalidatePath(`/account/bookings/${bookingId}`);
+    revalidatePath(`/host/bookings/${bookingId}`);
+    revalidatePath("/admin/bookings");
+    return { ok: true };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Could not accept summary" };
+  }
+}
+
+export async function guestCancelRequest(bookingId: string, formData: FormData) {
+  const session = await requireSession();
+  if (!session) return { error: "Sign in required" };
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  if (!booking || booking.guestId !== session.user.id) return { error: "Forbidden" };
+  if (!["REQUESTED", "ACCEPTED", "AWAITING_PAYMENT", "HOLD"].includes(booking.status)) {
+    return { error: "This booking can no longer be cancelled from the guest area." };
+  }
+  try {
+    await cancelBooking(bookingId, session.user.id, String(formData.get("reason") || "Guest cancellation request"));
+    revalidatePath(`/account/bookings/${bookingId}`);
+    revalidatePath("/host/bookings");
+    revalidatePath("/admin/bookings");
+    return { ok: true };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Could not cancel" };
   }
 }
 

@@ -1,5 +1,5 @@
 import type { OrganizerPayoutProfile } from "@prisma/client";
-import { paymentCapability } from "@/lib/payments/capability";
+import { isAutomaticSplitLive, paymentCapability } from "@/lib/payments/capability";
 
 export function isFinanciallyOnboarded(
   payout?: Pick<
@@ -17,13 +17,12 @@ export function isFinanciallyOnboarded(
 }
 
 export function organizerCanReceivePaidBookings(payout?: Parameters<typeof isFinanciallyOnboarded>[0]) {
-  const capability = paymentCapability();
-  return capability.automaticSplit === "available" && isFinanciallyOnboarded(payout);
+  return isAutomaticSplitLive() && isFinanciallyOnboarded(payout);
 }
 
 export function paidBookingBlockReason(payout?: Parameters<typeof isFinanciallyOnboarded>[0]) {
   const capability = paymentCapability();
-  if (capability.automaticSplit !== "available") {
+  if (!isAutomaticSplitLive()) {
     return capability.blocker;
   }
   if (!isFinanciallyOnboarded(payout)) {

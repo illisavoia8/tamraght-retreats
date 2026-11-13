@@ -32,7 +32,7 @@ export const auth = betterAuth({
   },
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: true,
+    requireEmailVerification: Boolean(env.resendApiKey),
     minPasswordLength: 10,
     sendResetPassword: async ({ user, url }) => {
       await getEmailService().send({

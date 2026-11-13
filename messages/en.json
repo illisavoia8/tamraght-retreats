@@ -16,7 +16,7 @@
   },
   "hero": {
     "title": "Find your retreat in Tamraght.",
-    "subtitle": "A calm Atlantic village. Independent organizers. One place to discover, compare and book retreats — without the noise of a generic travel site.",
+    "subtitle": "A calm Atlantic village. Independent organizers. One place to discover, compare and request retreats — without the noise of a generic travel site.",
     "primary": "Explore Retreats",
     "secondary": "List Your Retreat"
   },
@@ -50,8 +50,8 @@
         "body": "Browse retreats by dates, practice and pace. Every listing has a dedicated page with programme, inclusions and the organizer behind it."
       },
       {
-        "title": "Book",
-        "body": "Contact us by email to check availability and book. Once availability is confirmed, you’ll receive instructions to pay 20% of the total to Tamraght Retreats (this holds the reservation after we verify the credit) and 80% directly to the organizer, due 30 days before the start — or both immediately if you book within 30 days. Both amounts are included in the displayed total."
+        "title": "Request",
+        "body": "Choose a date and send a request. This is not instant booking and not a payment. An admin confirms availability; email is not confirmation."
       },
       {
         "title": "Experience",
@@ -62,7 +62,7 @@
   "organizers": {
     "eyebrow": "For retreat organizers",
     "title": "Hosting a retreat in Tamraght?",
-    "body": "List your retreat and reach travellers who are already looking for a retreat — not a hotel, not a generic holiday. A listing publication fee may apply. Guests contact us to book. They pay 20% to Tamraght Retreats to hold the reservation after verification, and 80% directly to you (due 30 days before start, or immediately if within 30 days). The 20% is the commission — we do not invoice you a second 20%.",
+    "body": "List your retreat for travellers already looking for Tamraght. Organizers cannot publish themselves — every profile and listing is reviewed by an admin.",
     "cta": "Become an Organizer"
   },
   "upcoming": {
@@ -72,19 +72,19 @@
   },
   "trust": {
     "eyebrow": "Trust",
-    "title": "Booked with a clear record",
+    "title": "Requested with a clear record",
     "items": [
       {
         "title": "Independent marketplace",
         "body": "Organizers publish their own retreats. You see who is hosting before you request a place."
       },
       {
-        "title": "A clear commercial record",
-        "body": "The price you see is the total. There is no extra guest fee. 20% to Tamraght Retreats and 80% to the organizer are both included in that total."
+        "title": "Requests, not instant booking",
+        "body": "The price you see is the listed price. Sending a request does not charge a card and does not confirm a place."
       },
       {
-        "title": "A booking you can find again",
-        "body": "Every reservation has a unique reference, visible in your account and the organizer dashboard."
+        "title": "A request you can find again",
+        "body": "Every request has a unique reference, visible in your account and the admin dashboard."
       }
     ]
   },
@@ -108,7 +108,7 @@
   },
   "auth": {
     "signInTitle": "Welcome back",
-    "signInBody": "Sign in to manage bookings and saved retreats.",
+    "signInBody": "Sign in to manage requests and saved retreats.",
     "signUpTitle": "Create your account",
     "signUpBody": "Guests and organizers start here. You can apply to host after you verify your email.",
     "name": "Full name",
@@ -149,7 +149,7 @@
   "retreats": {
     "title": "Explore retreats",
     "empty": "No published retreats yet. The catalogue will fill as organizers are approved.",
-    "filtersSoon": "Date, price and practice filters are designed into the data model and will arrive with the marketplace phase."
+    "filtersSoon": "Use type, destination, dates, guests, price, duration and language together. Combined filters stay in the URL."
   },
   "legal": {
     "privacyTitle": "Privacy policy",
@@ -159,7 +159,7 @@
   },
   "become": {
     "title": "Become an organizer",
-    "body": "Create an account, then complete a professional profile. Editorial approval is separate from any listing publication fee. Guests pay 20% to Tamraght Retreats and 80% directly to you. The 20% is the commission — we do not invoice a second 20%. The verified 20% holds the reservation; the 80% is due 30 days before start, or both immediately if confirmation is within 30 days.",
+    "body": "Create an account, then complete a professional profile. An admin must approve the organizer and each listing before they appear in the catalogue. This preview does not take payments.",
     "cta": "Create an account"
   }
 }

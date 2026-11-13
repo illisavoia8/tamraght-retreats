@@ -6,16 +6,20 @@ import { Button } from "@/components/ui/button";
 import { requireSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { formatMoney } from "@/lib/utils";
-import { submitReview } from "@/actions/bookings";
+import { guestAcceptSummary, guestCancelRequest, reportExternalPayment, submitReview } from "@/actions/bookings";
 import { sendMessage } from "@/actions/account";
 import { paymentCapability } from "@/lib/payments/capability";
 import { guestPaymentPublicCopy } from "@/lib/payments/copy";
+import { getCommercialConfig } from "@/lib/settings";
+import { ENQUIRY_LIFECYCLE, SHARE_STATUS } from "@/lib/payments/two-share";
+import { paymentsVisibleToUsers } from "@/lib/mvp";
 
 export default async function AccountBookingDetail({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  if (!paymentsVisibleToUsers()) redirect("/account/requests");
   const session = await requireSession();
   if (!session) redirect("/sign-in");
   const { id } = await params;
@@ -38,7 +42,23 @@ export default async function AccountBookingDetail({
     include: { messages: { orderBy: { createdAt: "asc" }, include: { sender: true } } },
   });
   const capability = paymentCapability();
-  const snapshot = booking.financialSnapshot as { whoCollects?: string } | null;
+  const config = await getCommercialConfig();
+  const snapshot = booking.financialSnapshot as {
+    whoCollects?: string;
+    platformBank?: {
+      accountHolder?: string;
+      iban?: string;
+      bic?: string;
+      bankName?: string;
+      currency?: string;
+      feesFxRules?: string;
+    };
+  } | null;
+  const bank = snapshot?.platformBank;
+  const canAcceptSummary =
+    booking.enquiryLifecycle === ENQUIRY_LIFECYCLE.SUMMARY_SENT ||
+    booking.enquiryLifecycle === ENQUIRY_LIFECYCLE.AVAILABILITY_CONFIRMED;
+  const canCancel = ["REQUESTED", "ACCEPTED", "AWAITING_PAYMENT", "HOLD"].includes(booking.status);
 
   return (
     <Container className="space-y-6 py-12">
@@ -48,7 +68,7 @@ export default async function AccountBookingDetail({
         <div className="mt-2 flex flex-wrap gap-2">
           <StatusBadge>{booking.status}</StatusBadge>
           <StatusBadge>{booking.paymentStatus}</StatusBadge>
-          <StatusBadge>transfer {booking.transferStatus}</StatusBadge>
+          <StatusBadge>{booking.enquiryLifecycle}</StatusBadge>
         </div>
       </div>
 
@@ -90,8 +110,62 @@ export default async function AccountBookingDetail({
             Email or a receipt upload does not confirm payment. A reservation is held only after the
             20% is manually verified{booking.bothPaymentsDueImmediately ? ", and confirmed only after both payments are verified" : ""}.
           </p>
+          {booking.platformShareStatus === SHARE_STATUS.INSTRUCTIONS_SENT ||
+          booking.platformShareStatus === SHARE_STATUS.PENDING_VERIFICATION ||
+          bank ? (
+            <div className="mt-3 space-y-1 text-sm">
+              <p>Pay only the 20% share to the company account. Use reference {booking.platformPaymentReference}.</p>
+              {bank ? (
+                <ul className="list-disc pl-5">
+                  <li>Account holder: {bank.accountHolder}</li>
+                  <li>IBAN: {bank.iban}</li>
+                  <li>BIC: {bank.bic || "—"}</li>
+                  <li>Bank: {bank.bankName || "—"}</li>
+                  <li>Currency: {bank.currency}</li>
+                  <li>{bank.feesFxRules}</li>
+                </ul>
+              ) : config.bank.configured ? (
+                <p className="text-xs">Instructions were sent by email. Open that message for the company account details.</p>
+              ) : (
+                <p className="text-xs">Company bank details are not configured yet. Wait for admin instructions. Do not send money to an invented account.</p>
+              )}
+            </div>
+          ) : (
+            <p className="mt-3 text-xs">Payment instructions appear here after availability is confirmed and you accept the summary.</p>
+          )}
         </Panel>
       </div>
+
+      {canAcceptSummary ? (
+        <Panel title="Accept summary" tone="lilac">
+          <p className="text-sm">This accepts the quoted total and 20/80 split. It does not confirm payment.</p>
+          <form action={guestAcceptSummary.bind(null, booking.id)} className="mt-3">
+            <Button type="submit">I accept the summary</Button>
+          </form>
+        </Panel>
+      ) : null}
+
+      {booking.status === "AWAITING_PAYMENT" || booking.platformShareStatus === SHARE_STATUS.INSTRUCTIONS_SENT ? (
+        <Panel title="Report a transfer">
+          <p className="text-sm">Reporting a transfer does not confirm it. Admin verifies the company credit separately.</p>
+          <form action={reportExternalPayment.bind(null, booking.id)} className="mt-3 space-y-3">
+            <input type="hidden" name="kind" value="BOOKING_DEPOSIT" />
+            <Field label="Amount EUR" name="amount" type="number" step="0.01" required />
+            <Field label="Bank reference" name="reference" required />
+            <TextAreaField label="Notes" name="notes" />
+            <Button type="submit">Report transfer</Button>
+          </form>
+        </Panel>
+      ) : null}
+
+      {canCancel ? (
+        <Panel title="Cancel request">
+          <form action={guestCancelRequest.bind(null, booking.id)} className="space-y-3">
+            <TextAreaField label="Reason" name="reason" />
+            <Button type="submit" variant="ghost">Cancel this request</Button>
+          </form>
+        </Panel>
+      ) : null}
 
       <Panel title="Guests and extras">
         <ul className="text-sm">

@@ -6,10 +6,15 @@ import { Panel } from "@/components/ui/panel";
 import { requireSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { saveRetreatStep, submitRetreat } from "@/actions/organizer";
+import { addRetreatDate, updateRetreatDate } from "@/actions/calendar";
 import { quoteListingFee } from "@/lib/payments/listing-fees";
 import { buildQuote, decimalToNumber, simulateOrganizerNet } from "@/lib/payments/commissions";
 import { formatMoney } from "@/lib/utils";
+import { paymentsVisibleToUsers } from "@/lib/mvp";
+import { HostNav } from "@/components/portal/host-nav";
+import { Link } from "@/i18n/navigation";
 
+const showPayments = paymentsVisibleToUsers();
 const STEPS = [
   "Basics",
   "Story",
@@ -19,7 +24,7 @@ const STEPS = [
   "Extras",
   "Photos",
   "Conditions",
-  "Commission",
+  showPayments ? "Commission" : "Review",
 ];
 
 export default async function HostRetreatWizard({
@@ -47,7 +52,8 @@ export default async function HostRetreatWizard({
       rooms: true,
       extras: true,
       inclusions: true,
-      editions: { include: { pricingOptions: true } },
+      teachers: { orderBy: { sortOrder: "asc" } },
+      editions: { include: { pricingOptions: true }, orderBy: { startDate: "asc" } },
     },
   });
   if (!retreat) notFound();
@@ -71,9 +77,16 @@ export default async function HostRetreatWizard({
 
   return (
     <Container className="max-w-3xl py-12">
+      <HostNav current="/host/retreats" />
       <p className="text-xs uppercase tracking-[0.16em] text-orange">Wizard · step {step} of 9</p>
       <h1 className="mt-2 font-display text-4xl text-fuchsia">{retreat.title}</h1>
       <p className="mt-2 text-sm text-muted">Status: {retreat.status}. Publish happens only after admin approval.</p>
+      {["PUBLISHED", "PENDING_REVIEW", "SUBMITTED", "IN_REVIEW"].includes(retreat.status) ? (
+        <p className="mt-3 rounded-2xl bg-warm px-4 py-3 text-sm">
+          This listing is in review or published. Dates and photos stay editable here. Story,
+          programme and stay details are routed to Tamraght Retreats admin.
+        </p>
+      ) : null}
       <div className="mt-4 flex flex-wrap gap-2">
         {STEPS.map((label, index) => (
           <ButtonLink
@@ -119,6 +132,13 @@ export default async function HostRetreatWizard({
             label="Highlights (one per line)"
             name="highlights"
             defaultValue={retreat.highlights.map((item) => item.label).join("\n")}
+          />
+          <TextAreaField
+            label="Teachers (one per line: Name | role | bio)"
+            name="teachers"
+            defaultValue={retreat.teachers
+              .map((teacher) => [teacher.name, teacher.role, teacher.bio].filter(Boolean).join(" | "))
+              .join("\n")}
           />
           <Button type="submit">Save</Button>
         </form>
@@ -179,34 +199,66 @@ export default async function HostRetreatWizard({
       ) : null}
 
       {step === 5 ? (
-        <form action={saveRetreatStep.bind(null, id, 5)} className="mt-8 space-y-4">
-          <Field
-            label="Start"
-            name="startDate"
-            type="date"
-            defaultValue={retreat.editions[0]?.startDate.toISOString().slice(0, 10)}
-          />
-          <Field
-            label="End"
-            name="endDate"
-            type="date"
-            defaultValue={retreat.editions[0]?.endDate.toISOString().slice(0, 10)}
-          />
-          <Field label="Total spots" name="totalSpots" type="number" defaultValue={retreat.editions[0]?.totalSpots ?? 10} />
-          <Field
-            label="Price (EUR)"
-            name="price"
-            type="number"
-            step="0.01"
-            defaultValue={((retreat.editions[0]?.pricingOptions[0]?.priceAmount ?? 0) / 100).toString()}
-          />
-          <Field label="Room price name" name="roomPriceName" defaultValue={retreat.editions[0]?.pricingOptions[0]?.name ?? "Shared"} />
-          <SelectField label="Price basis" name="priceBasis" defaultValue={retreat.priceBasis}>
-            <option value="PER_PERSON">Per person</option>
-            <option value="PER_ROOM">Per room</option>
-          </SelectField>
-          <Button type="submit">Save departure</Button>
-        </form>
+        <div className="mt-8 space-y-6">
+          <p className="text-sm text-muted">
+            Saving an existing date updates that edition. Use “Add another date” only for a new week.
+          </p>
+          {retreat.editions.map((edition) => (
+            <form
+              key={edition.id}
+              action={updateRetreatDate.bind(null, edition.id)}
+              className="space-y-4 rounded-2xl bg-peach p-4"
+            >
+              <Field
+                label="Start"
+                name="startDate"
+                type="date"
+                defaultValue={edition.startDate.toISOString().slice(0, 10)}
+              />
+              <Field
+                label="End"
+                name="endDate"
+                type="date"
+                defaultValue={edition.endDate.toISOString().slice(0, 10)}
+              />
+              <Field label="Total spots" name="totalSpots" type="number" defaultValue={edition.totalSpots} />
+              <SelectField label="Availability" name="availability" defaultValue={edition.availability}>
+                <option value="AVAILABLE">Available</option>
+                <option value="UNAVAILABLE">Unavailable</option>
+              </SelectField>
+              <Button type="submit">Update this date</Button>
+            </form>
+          ))}
+          <form
+            action={retreat.editions.length ? addRetreatDate.bind(null, id) : saveRetreatStep.bind(null, id, 5)}
+            className="space-y-4 rounded-2xl bg-card p-4 ring-1 ring-line"
+          >
+            <p className="text-sm font-semibold">{retreat.editions.length ? "Add another date" : "First departure"}</p>
+            <Field label="Start" name="startDate" type="date" required />
+            <Field label="End" name="endDate" type="date" required />
+            <Field label="Total spots" name="totalSpots" type="number" defaultValue={10} />
+            <Field
+              label="Price (EUR)"
+              name="price"
+              type="number"
+              step="0.01"
+              defaultValue={((retreat.editions[0]?.pricingOptions[0]?.priceAmount ?? 89000) / 100).toString()}
+            />
+            <Field
+              label="Room price name"
+              name="roomPriceName"
+              defaultValue={retreat.editions[0]?.pricingOptions[0]?.name ?? "Shared"}
+            />
+            <SelectField label="Price basis" name="priceBasis" defaultValue={retreat.priceBasis}>
+              <option value="PER_PERSON">Per person</option>
+              <option value="PER_ROOM">Per room</option>
+            </SelectField>
+            <Button type="submit">{retreat.editions.length ? "Add date" : "Save departure"}</Button>
+          </form>
+          <Link href="/host/calendar" className="text-sm text-fuchsia underline">
+            Open calendar
+          </Link>
+        </div>
       ) : null}
 
       {step === 6 ? (
@@ -250,25 +302,31 @@ export default async function HostRetreatWizard({
       {step === 8 ? (
         <form action={saveRetreatStep.bind(null, id, 8)} className="mt-8 space-y-4">
           <p className="text-sm text-muted">
-            Public booking is “Contact us to book”. Instant checkout is not live. The guest 20%
-            holds the reservation after verification; the 80% follows the platform 30-day timing
-            rule (or both immediately if confirmation is inside that window).
+            {paymentsVisibleToUsers()
+              ? "Public booking is “Contact us to book”. Instant checkout is not live. The guest 20% holds the reservation after verification; the 80% follows the platform 30-day timing rule (or both immediately if confirmation is inside that window)."
+              : "Guests send a request. This is not instant booking and not a payment. Editorial review is required before the listing can appear."}
           </p>
-          <SelectField label="Booking mode" name="bookingMode" defaultValue={retreat.bookingMode}>
-            <option value="REQUEST">Request to book</option>
-            <option value="INSTANT">Instant book (not live)</option>
-          </SelectField>
-          <SelectField label="Payment schedule" name="paymentSchedule" defaultValue={retreat.paymentSchedule}>
-            <option value="FULL">Full payment</option>
-            <option value="DEPOSIT_BALANCE">Deposit + balance</option>
-          </SelectField>
-          <Field label="Deposit %" name="depositPercent" type="number" defaultValue={decimalToNumber(retreat.depositPercent) ?? ""} />
-          <Field
-            label="Balance due days before start"
-            name="balanceDueDaysBefore"
-            type="number"
-            defaultValue={retreat.balanceDueDaysBefore ?? ""}
-          />
+          {paymentsVisibleToUsers() ? (
+            <>
+              <SelectField label="Booking mode" name="bookingMode" defaultValue={retreat.bookingMode}>
+                <option value="REQUEST">Request to book</option>
+                <option value="INSTANT">Instant book (not live)</option>
+              </SelectField>
+              <SelectField label="Payment schedule" name="paymentSchedule" defaultValue={retreat.paymentSchedule}>
+                <option value="FULL">Full payment</option>
+                <option value="DEPOSIT_BALANCE">Deposit + balance</option>
+              </SelectField>
+              <Field label="Deposit %" name="depositPercent" type="number" defaultValue={decimalToNumber(retreat.depositPercent) ?? ""} />
+              <Field
+                label="Balance due days before start"
+                name="balanceDueDaysBefore"
+                type="number"
+                defaultValue={retreat.balanceDueDaysBefore ?? ""}
+              />
+            </>
+          ) : (
+            <input type="hidden" name="bookingMode" value="REQUEST" />
+          )}
           <TextAreaField label="Conditions" name="conditions" defaultValue={retreat.conditions ?? ""} />
           <Button type="submit">Save conditions</Button>
         </form>
@@ -276,43 +334,54 @@ export default async function HostRetreatWizard({
 
       {step === 9 ? (
         <div className="mt-8 space-y-4">
-          <Panel title="Listing publication fee" tone="lilac">
-            <p>Duration: {listing.publicationDays} days. Auto-renew: off.</p>
-            <p>
-              Fee:{" "}
-              {listing.defined
-                ? listing.exempt
-                  ? "Exempt"
-                  : formatMoney(listing.amountCents ?? 0, listing.currency)
-                : "Not defined — collection stays off until admin sets an amount or exemption."}
-            </p>
-            <p className="mt-2 text-sm">{listing.conditions}</p>
-            <p className="mt-2 text-sm">If rejected after payment: {listing.rejectedFeeTreatment}.</p>
-            <p className="mt-2 text-sm">Paying this fee is not editorial approval.</p>
-          </Panel>
-          <Panel title="Commission simulation">
-            <p>Source: {net.source}. Rate: {net.rate === null ? "unset" : `${net.rate}%`}.</p>
-            <p>
-              Example package {formatMoney(samplePrice)} → commission {formatMoney(net.platformCommission)} →
-              organizer share {formatMoney(net.organizerReceivesGross)} → provider costs{" "}
-              {formatMoney(net.providerCosts)} → net {formatMoney(net.organizerNet)}.
-            </p>
-            <p className="mt-2 text-sm">{quote.howCommissionRecognized}</p>
-            <p className="mt-2 text-sm">{quote.whenTransfersHappen}</p>
-            <form action={saveRetreatStep.bind(null, id, 9)} className="mt-4 space-y-3">
-              <label className="flex gap-2 text-sm">
-                <input type="checkbox" name="acceptCommission" required />
-                I accept these commission conditions for this listing.
-              </label>
-              <label className="flex gap-2 text-sm">
-                <input type="checkbox" name="acceptCommercialAgreement" required />
-                I accept the two-payment commercial agreement: guests pay 20% to Tamraght Retreats
-                (hold after verification) and 80% to me, due 30 days before start or immediately if
-                within 30 days. The 20% is the commission, not a second invoice.
-              </label>
-              <Button type="submit">Accept and continue</Button>
-            </form>
-          </Panel>
+          {paymentsVisibleToUsers() ? (
+            <>
+              <Panel title="Listing publication fee" tone="lilac">
+                <p>Duration: {listing.publicationDays} days. Auto-renew: off.</p>
+                <p>
+                  Fee:{" "}
+                  {listing.defined
+                    ? listing.exempt
+                      ? "Exempt"
+                      : formatMoney(listing.amountCents ?? 0, listing.currency)
+                    : "Not defined — collection stays off until admin sets an amount or exemption."}
+                </p>
+                <p className="mt-2 text-sm">{listing.conditions}</p>
+                <p className="mt-2 text-sm">If rejected after payment: {listing.rejectedFeeTreatment}.</p>
+                <p className="mt-2 text-sm">Paying this fee is not editorial approval.</p>
+              </Panel>
+              <Panel title="Commission simulation">
+                <p>Source: {net.source}. Rate: {net.rate === null ? "unset" : `${net.rate}%`}.</p>
+                <p>
+                  Example package {formatMoney(samplePrice)} → commission {formatMoney(net.platformCommission)} →
+                  organizer share {formatMoney(net.organizerReceivesGross)} → provider costs{" "}
+                  {formatMoney(net.providerCosts)} → net {formatMoney(net.organizerNet)}.
+                </p>
+                <p className="mt-2 text-sm">{quote.howCommissionRecognized}</p>
+                <p className="mt-2 text-sm">{quote.whenTransfersHappen}</p>
+                <form action={saveRetreatStep.bind(null, id, 9)} className="mt-4 space-y-3">
+                  <label className="flex gap-2 text-sm">
+                    <input type="checkbox" name="acceptCommission" required />
+                    I accept these commission conditions for this listing.
+                  </label>
+                  <label className="flex gap-2 text-sm">
+                    <input type="checkbox" name="acceptCommercialAgreement" required />
+                    I accept the two-payment commercial agreement: guests pay 20% to Tamraght Retreats
+                    (hold after verification) and 80% to me, due 30 days before start or immediately if
+                    within 30 days. The 20% is the commission, not a second invoice.
+                  </label>
+                  <Button type="submit">Accept and continue</Button>
+                </form>
+              </Panel>
+            </>
+          ) : (
+            <Panel title="Editorial review" tone="lilac">
+              <p className="text-sm">
+                Submit this listing for manual approval. Payment instructions and listing fees stay
+                hidden for this private preview.
+              </p>
+            </Panel>
+          )}
           <form action={submitRetreat.bind(null, id)}>
             <Button type="submit">Submit for editorial review</Button>
           </form>

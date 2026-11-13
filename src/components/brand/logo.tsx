@@ -10,8 +10,6 @@ const sizes: Record<Size, { className: string; width: number; height: number }> 
   hero: { className: "h-20 w-auto sm:h-24", width: 360, height: 115 },
 };
 
-const CACHE = "v=20261023-sun";
-
 export function Logo({
   className,
   size = "header",
@@ -26,7 +24,7 @@ export function Logo({
   return (
     <Link href="/" className={cn("inline-flex shrink-0", className)}>
       <Image
-        src={inverted ? `/brand/logo-on-vivid.png?${CACHE}` : `/brand/logo.png?${CACHE}`}
+        src={inverted ? "/brand/logo-on-vivid.png" : "/brand/logo.png"}
         alt="Tamraght Retreats"
         width={frame.width}
         height={frame.height}

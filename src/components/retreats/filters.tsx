@@ -1,48 +1,35 @@
 "use client";
 
-import { useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { CatalogueFilters } from "@/lib/catalogue";
-
-const levels = [
-  { value: "ALL_LEVELS", label: "All levels" },
-  { value: "BEGINNER", label: "Beginner" },
-  { value: "INTERMEDIATE", label: "Intermediate" },
-  { value: "ADVANCED", label: "Advanced" },
-];
-const languages = ["English", "French", "Italian", "Arabic", "Spanish"];
-const rooms = [
-  { value: "PRIVATE", label: "Private" },
-  { value: "SHARED", label: "Shared" },
-  { value: "MIXED", label: "Private or shared" },
-];
-const meals = [
-  { value: "FULL_BOARD", label: "Full board" },
-  { value: "HALF_BOARD", label: "Half board" },
-  { value: "BREAKFAST", label: "Breakfast" },
-  { value: "NONE", label: "Not included" },
-];
-const cancellations = [
-  { value: "FLEXIBLE", label: "Flexible" },
-  { value: "MODERATE", label: "Moderate" },
-  { value: "STRICT", label: "Limited" },
-  { value: "CUSTOM", label: "Custom" },
-];
+import { CATALOGUE_LANGUAGES } from "@/lib/languages";
 
 const inputClass =
   "min-h-11 w-full rounded-2xl border border-line bg-cream px-3 text-sm outline-none focus:border-orange";
 
+function monthOptions() {
+  const start = new Date();
+  start.setUTCDate(1);
+  return Array.from({ length: 18 }).map((_, index) => {
+    const date = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + index, 1));
+    const value = date.toISOString().slice(0, 7);
+    const label = date.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+    return { value, label };
+  });
+}
+
 export function FilterForm({
   filters,
   categories,
+  destinations = [],
   variant,
 }: {
   filters: CatalogueFilters;
   categories: Array<{ slug: string; name: string }>;
+  destinations?: string[];
   variant: "sidebar" | "panel";
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
 
   function apply(form: HTMLFormElement) {
@@ -51,7 +38,7 @@ export function FilterForm({
     for (const [key, value] of data.entries()) {
       if (String(value)) params.set(key, String(value));
     }
-    router.push(`/retreats${params.toString() ? `?${params}` : ""}`);
+    window.location.assign(`/retreats${params.toString() ? `?${params}` : ""}`);
     setOpen(false);
   }
 
@@ -63,11 +50,38 @@ export function FilterForm({
         apply(event.currentTarget);
       }}
     >
-      <Select name="category" label="Category" defaultValue={filters.category}>
-        <option value="">Any</option>
+      <Select name="type" label="Type" defaultValue={filters.type || filters.category}>
+        <option value="">All types</option>
         {categories.map((category) => (
           <option key={category.slug} value={category.slug}>
             {category.name}
+          </option>
+        ))}
+      </Select>
+      <Select name="destination" label="Destination" defaultValue={filters.destination}>
+        <option value="">All destinations</option>
+        {destinations.map((destination) => (
+          <option key={destination} value={destination}>
+            {destination}
+          </option>
+        ))}
+      </Select>
+      <label className="block space-y-1 text-sm">
+        <span>Guests</span>
+        <input
+          className={inputClass}
+          type="number"
+          name="guests"
+          min={1}
+          max={20}
+          defaultValue={filters.guests || "1"}
+        />
+      </label>
+      <Select name="month" label="Month" defaultValue={filters.month}>
+        <option value="">Any month</option>
+        {monthOptions().map((item) => (
+          <option key={item.value} value={item.value}>
+            {item.label}
           </option>
         ))}
       </Select>
@@ -79,71 +93,61 @@ export function FilterForm({
         </div>
       </label>
       <label className="block space-y-1 text-sm">
-        <span>Price (EUR, per person)</span>
+        <span>Duration (days)</span>
         <div className="grid grid-cols-2 gap-2">
-          <input className={inputClass} type="number" name="priceMin" placeholder="Min" defaultValue={filters.priceMin} />
-          <input className={inputClass} type="number" name="priceMax" placeholder="Max" defaultValue={filters.priceMax} />
+          <input
+            className={inputClass}
+            type="number"
+            name="durationMin"
+            min={1}
+            placeholder="Min"
+            defaultValue={filters.durationMin}
+          />
+          <input
+            className={inputClass}
+            type="number"
+            name="durationMax"
+            min={1}
+            placeholder="Max"
+            defaultValue={filters.durationMax}
+          />
         </div>
       </label>
       <label className="block space-y-1 text-sm">
-        <span>Duration (days)</span>
+        <span>Price (EUR, per person)</span>
         <div className="grid grid-cols-2 gap-2">
-          <input className={inputClass} type="number" name="durationMin" placeholder="Min" defaultValue={filters.durationMin} />
-          <input className={inputClass} type="number" name="durationMax" placeholder="Max" defaultValue={filters.durationMax} />
+          <input
+            className={inputClass}
+            type="number"
+            name="priceMin"
+            min={0}
+            placeholder="Min"
+            defaultValue={filters.priceMin}
+          />
+          <input
+            className={inputClass}
+            type="number"
+            name="priceMax"
+            min={0}
+            placeholder="Max"
+            defaultValue={filters.priceMax}
+          />
         </div>
       </label>
-      <Select name="level" label="Level" defaultValue={filters.level}>
-        <option value="">Any</option>
-        {levels.map((item) => (
-          <option key={item.value} value={item.value}>
-            {item.label}
-          </option>
-        ))}
-      </Select>
       <Select name="language" label="Language" defaultValue={filters.language}>
         <option value="">Any</option>
-        {languages.map((item) => (
-          <option key={item} value={item}>
-            {item}
-          </option>
-        ))}
-      </Select>
-      <Select name="room" label="Room" defaultValue={filters.room}>
-        <option value="">Any</option>
-        {rooms.map((item) => (
+        {CATALOGUE_LANGUAGES.map((item) => (
           <option key={item.value} value={item.value}>
-            {item.label}
+            {item.value}
           </option>
         ))}
       </Select>
-      <Select name="meals" label="Meals" defaultValue={filters.meals}>
-        <option value="">Any</option>
-        {meals.map((item) => (
-          <option key={item.value} value={item.value}>
-            {item.label}
-          </option>
-        ))}
-      </Select>
-      <Select name="transfer" label="Airport transfer" defaultValue={filters.transfer}>
-        <option value="">Any</option>
-        <option value="yes">Included</option>
-        <option value="no">Not included</option>
-      </Select>
-      <Select name="cancellation" label="Cancellation" defaultValue={filters.cancellation}>
-        <option value="">Any</option>
-        {cancellations.map((item) => (
-          <option key={item.value} value={item.value}>
-            {item.label}
-          </option>
-        ))}
-      </Select>
-      <input type="hidden" name="sort" value={filters.sort || ""} />
       <div className="flex gap-2">
         <Button type="submit" className="flex-1">
           Apply
         </Button>
-        <Button type="button" variant="ghost" className="flex-1" onClick={() => router.push("/retreats")}>
-          Reset
+        <Button type="button" variant="ghost" className="flex-1" onClick={() => window.location.assign("/retreats")}>
+          Reset all
         </Button>
       </div>
     </form>

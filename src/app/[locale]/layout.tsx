@@ -70,8 +70,10 @@ export const metadata: Metadata = {
     images: [{ url: "/brand/logo.png", alt: siteConfig.name }],
   },
   robots: {
-    index: true,
-    follow: true,
+    index: false,
+    follow: false,
+    nocache: true,
+    googleBot: { index: false, follow: false, noimageindex: true },
   },
 };
 
@@ -87,7 +89,7 @@ export default async function LocaleLayout({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  if (!routing.locales.includes(locale as "en")) {
+  if (locale !== "en") {
     notFound();
   }
 

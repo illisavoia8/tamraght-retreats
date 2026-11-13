@@ -53,7 +53,11 @@ export async function saveUpload(file: File, folder: "public-images" | "private-
 }
 
 export function publicImageSrc(storageKey: string) {
-  if (storageKey.startsWith("http://") || storageKey.startsWith("https://")) {
+  if (
+    storageKey.startsWith("http://") ||
+    storageKey.startsWith("https://") ||
+    storageKey.startsWith("/")
+  ) {
     return storageKey;
   }
   return `/api/media/${storageKey}`;

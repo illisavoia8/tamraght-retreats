@@ -33,18 +33,27 @@ export default async function AdminBookingsPage({
 }) {
   const session = await requireAdmin();
   if (!session) redirect("/");
+  const { paymentsVisibleToUsers } = await import("@/lib/mvp");
+  if (!paymentsVisibleToUsers()) redirect("/admin/requests");
   const { q, status } = await searchParams;
   const config = await getCommercialConfig();
-  const bookings = await prisma.booking.findMany({
-    where: {
-      status: status ? (status as never) : undefined,
-      OR: q
-        ? [{ publicRef: { contains: q, mode: "insensitive" } }, { guest: { email: { contains: q, mode: "insensitive" } } }]
-        : undefined,
-    },
-    include: { retreat: true, guest: true, edition: true, payments: true, refunds: true },
-    orderBy: { createdAt: "desc" },
-  });
+  const [bookings, enquiries] = await Promise.all([
+    prisma.booking.findMany({
+      where: {
+        status: status ? (status as never) : undefined,
+        OR: q
+          ? [{ publicRef: { contains: q, mode: "insensitive" } }, { guest: { email: { contains: q, mode: "insensitive" } } }]
+          : undefined,
+      },
+      include: { retreat: true, guest: true, edition: true, payments: true, refunds: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.enquiry.findMany({
+      include: { retreat: true },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    }),
+  ]);
   const csv = toCsv(
     bookings.map((booking) => ({
       ref: booking.publicRef,
@@ -64,6 +73,22 @@ export default async function AdminBookingsPage({
       <h1 className="font-display text-4xl text-fuchsia">Requests and bookings</h1>
       <AdminNav current="/admin/bookings" />
       <p className="text-sm text-muted">{PAYMENT_TIMING_COPY}</p>
+      {enquiries.length ? (
+        <Panel title="Email / contact enquiries (not bookings)" tone="aqua">
+          <ul className="space-y-2 text-sm">
+            {enquiries.map((enquiry) => (
+              <li key={enquiry.id}>
+                {enquiry.publicRef} · {enquiry.retreat.title} · {enquiry.email} · {enquiry.status} ·{" "}
+                {enquiry.guests} guests
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs">
+            Mailto / contact-us notes stay here. They do not confirm availability or payment. The
+            operational path is a signed-in request below.
+          </p>
+        </Panel>
+      ) : null}
       <form className="flex flex-wrap gap-3">
         <input name="q" defaultValue={q} placeholder="Search" className="min-h-12 rounded-2xl bg-card px-4 ring-1 ring-line" />
         <input name="status" defaultValue={status} placeholder="STATUS" className="min-h-12 rounded-2xl bg-card px-4 ring-1 ring-line" />

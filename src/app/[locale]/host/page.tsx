@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 import { Container } from "@/components/ui/container";
-import { PortalNav } from "@/components/portal/nav";
+import { HostNav } from "@/components/portal/host-nav";
 import { Panel, StatusBadge } from "@/components/ui/panel";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { requireSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { createRetreatDraft } from "@/actions/organizer";
-import { formatMoney } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
+import { REQUEST_STATUS_LABELS, isRequestStatus } from "@/lib/requests/status";
 
 export default async function HostPage() {
   const session = await requireSession();
@@ -16,9 +16,8 @@ export default async function HostPage() {
     where: { userId: session.user.id },
     include: {
       retreats: { orderBy: { updatedAt: "desc" } },
-      bookings: { include: { retreat: true }, orderBy: { createdAt: "desc" }, take: 8 },
-      commissions: true,
-      listingPublications: true,
+      onboarding: true,
+      images: true,
     },
   });
   const application = await prisma.organizerApplication.findUnique({
@@ -41,72 +40,95 @@ export default async function HostPage() {
     );
   }
 
-  const due = organizer.commissions.filter((row) =>
-    ["WITHHELD", "PROJECTED", "DUE", "INVOICED", "OVERDUE"].includes(row.status),
-  );
+  const requests = await prisma.enquiry.findMany({
+    where: { organizerId: organizer.id },
+    include: { retreat: true },
+    orderBy: { createdAt: "desc" },
+    take: 8,
+  });
+  const openRequests = requests.filter((row) =>
+    ["NEW", "CONTACTED", "IN_REVIEW", "APPROVED", "CONFIRMED"].includes(row.status),
+  ).length;
+  const listedCount = organizer.retreats.filter(
+    (retreat) => retreat.isListed && retreat.status === "PUBLISHED",
+  ).length;
+  const pendingCount = organizer.retreats.filter((retreat) =>
+    ["DRAFT", "PENDING_REVIEW", "SUBMITTED", "IN_REVIEW"].includes(retreat.status),
+  ).length;
 
   return (
     <Container className="py-12">
       <h1 className="font-display text-4xl text-fuchsia">{organizer.displayName}</h1>
-      <p className="mt-2 text-muted">You only see your own retreats, guests and statements.</p>
+      <p className="mt-2 text-muted">
+        Organizer workspace. Guests send requests — this is not instant booking and not a payment.
+      </p>
       <div className="mt-6">
-        <PortalNav
-          items={[
-            { href: "/host", label: "Overview", current: true },
-            { href: "/host/bookings", label: "Bookings" },
-            { href: "/host/finance", label: "Finance" },
-          ]}
-        />
+        <HostNav current="/host" />
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Panel title="Retreats" tone="lilac">
-          <form action={createRetreatDraft}>
+      <div className="grid gap-4 md:grid-cols-3">
+        <Panel title="Onboarding" tone="lilac">
+          <ul className="space-y-1 text-sm">
+            <li>Profile: {organizer.status.replaceAll("_", " ").toLowerCase()}</li>
+            <li>Animal-welfare: {organizer.animalWelfareStatus.replaceAll("_", " ").toLowerCase()}</li>
+            <li>Public photos: {organizer.images.length ? "added" : "add a cover and logo"}</li>
+            {organizer.onboarding ? <li>Wizard step {organizer.onboarding.currentStep}</li> : null}
+          </ul>
+          <Link href="/host/profile" className="mt-3 inline-block text-sm underline">
+            Edit public profile
+          </Link>
+        </Panel>
+        <Panel title="Listings">
+          <p className="text-3xl">{listedCount}</p>
+          <p className="text-sm text-muted">{pendingCount} in draft or review</p>
+          <form action={createRetreatDraft} className="mt-4">
             <Button type="submit">New retreat draft</Button>
           </form>
-          <ul className="mt-4 space-y-2 text-sm">
-            {organizer.retreats.map((retreat) => (
-              <li key={retreat.id}>
-                <Link href={`/host/retreats/${retreat.id}`} className="underline">
-                  {retreat.title}
-                </Link>{" "}
-                <StatusBadge>{retreat.status}</StatusBadge>{" "}
-                {retreat.isListed ? "listed" : "not listed"}
-              </li>
-            ))}
-          </ul>
         </Panel>
-        <Panel title="Requests and bookings">
+        <Panel title="Open requests" tone="aqua">
+          <p className="text-3xl">{openRequests}</p>
+          <Link href="/host/requests" className="mt-3 inline-block text-sm underline">
+            Open request inbox
+          </Link>
+        </Panel>
+      </div>
+      <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <Panel title="Your retreats" tone="lilac">
           <ul className="space-y-2 text-sm">
-            {organizer.bookings.map((booking) => (
-              <li key={booking.id}>
-                <Link href={`/host/bookings/${booking.id}`} className="underline">
-                  {booking.publicRef}
-                </Link>{" "}
-                · {booking.status} · {formatMoney(booking.customerTotal, booking.currency)}
-              </li>
-            ))}
+            {organizer.retreats.length ? (
+              organizer.retreats.map((retreat) => (
+                <li key={retreat.id}>
+                  <Link href={`/host/retreats/${retreat.id}`} className="underline">
+                    {retreat.title}
+                  </Link>{" "}
+                  <StatusBadge>{retreat.status}</StatusBadge>{" "}
+                  {retreat.isListed ? "listed" : "not listed"}
+                </li>
+              ))
+            ) : (
+              <li>No listings yet.</li>
+            )}
           </ul>
         </Panel>
-        <Panel title="Commission" tone="aqua">
-          {due.length ? (
-            due.map((row) => (
-              <p key={row.id} className="text-sm">
-                {formatMoney(row.amount, row.currency)} · {row.status}
-              </p>
-            ))
+        <Panel title="Guest requests" tone="aqua">
+          {requests.length ? (
+            <ul className="space-y-2 text-sm">
+              {requests.map((request) => (
+                <li key={request.id}>
+                  <Link href={`/host/requests/${request.id}`} className="underline">
+                    {request.publicRef}
+                  </Link>{" "}
+                  · {request.retreat.title} ·{" "}
+                  <StatusBadge>
+                    {isRequestStatus(request.status)
+                      ? REQUEST_STATUS_LABELS[request.status]
+                      : request.status}
+                  </StatusBadge>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <p className="text-sm">
-              Guests pay 20% to Tamraght Retreats to hold the reservation after verification, and 80%
-              directly to you. We do not invoice a second 20%.
-            </p>
+            <p className="text-sm">No guest requests yet. They appear here after someone enquires.</p>
           )}
-        </Panel>
-        <Panel title="Listing fees">
-          {organizer.listingPublications.map((row) => (
-            <p key={row.id} className="text-sm">
-              {row.status} · {formatMoney(row.amountCents, row.currency)} · {row.publicationDays} days
-            </p>
-          ))}
         </Panel>
       </div>
     </Container>

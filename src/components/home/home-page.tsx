@@ -7,6 +7,7 @@ import { RetreatCard } from "@/components/retreats/retreat-card";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/db";
 import { listedWhere } from "@/lib/catalogue";
+import { syncExpiredAvailability } from "@/lib/availability";
 
 const fallbackCategories = [
   { slug: "surf", name: "Surf Retreats" },
@@ -15,6 +16,8 @@ const fallbackCategories = [
   { slug: "fitness", name: "Fitness Retreats" },
   { slug: "womens", name: "Women's Retreats" },
   { slug: "creative", name: "Creative Retreats" },
+  { slug: "skate", name: "Skate Retreats" },
+  { slug: "culture", name: "Culture Retreats" },
 ];
 
 export async function HomePage() {
@@ -27,7 +30,7 @@ export async function HomePage() {
     const rows = await prisma.retreatCategory.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: "asc" },
-      take: 8,
+      take: 10,
     });
     if (rows.length) categories = rows;
     featured = await loadFeatured(true);
@@ -177,6 +180,7 @@ export async function HomePage() {
 }
 
 async function loadFeatured(featuredOnly: boolean) {
+  await syncExpiredAvailability();
   return prisma.retreat.findMany({
     where: { ...listedWhere(), ...(featuredOnly ? { isFeatured: true } : {}) },
     take: 3,
@@ -185,7 +189,7 @@ async function loadFeatured(featuredOnly: boolean) {
       organizer: true,
       images: true,
       editions: {
-        where: { status: "SCHEDULED" },
+        where: { status: "SCHEDULED", availability: "AVAILABLE" },
         orderBy: { startDate: "asc" },
         include: { pricingOptions: true },
       },

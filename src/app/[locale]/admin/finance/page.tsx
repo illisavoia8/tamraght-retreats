@@ -20,6 +20,8 @@ import { formatMoney } from "@/lib/utils";
 export default async function AdminFinancePage() {
   const session = await requireAdmin();
   if (!session) redirect("/");
+  const { paymentsVisibleToUsers } = await import("@/lib/mvp");
+  if (!paymentsVisibleToUsers()) redirect("/admin");
   const config = await getCommercialConfig();
   const capability = paymentCapability();
   const [payments, commissions, publications] = await Promise.all([

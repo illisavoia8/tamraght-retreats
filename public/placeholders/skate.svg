@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Skate retreat placeholder">
+  <rect width="800" height="500" fill="#FFF0E5"/>
+  <rect y="360" width="800" height="140" fill="#FFC49A"/>
+  <rect x="80" y="250" width="280" height="130" rx="16" fill="#E5007D"/>
+  <rect x="360" y="180" width="220" height="200" rx="16" fill="#B80063"/>
+  <rect x="580" y="220" width="140" height="160" rx="16" fill="#FF7900"/>
+  <rect x="220" y="400" width="280" height="18" rx="9" fill="#38232E"/>
+  <circle cx="260" cy="430" r="16" fill="#38232E"/>
+  <circle cx="460" cy="430" r="16" fill="#38232E"/>
+</svg>

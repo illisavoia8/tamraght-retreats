@@ -26,6 +26,11 @@ export async function Footer() {
             <li>
               <Link href="/#how-it-works">How it works</Link>
             </li>
+            <li>
+              <a href="https://visitamraght.com/" rel="noreferrer">
+                Discover Visitamraght
+              </a>
+            </li>
           </ul>
         </div>
         <div>
@@ -55,7 +60,7 @@ export async function Footer() {
         </div>
       </Container>
       <Container className="border-t border-white/20 py-6 text-xs text-white/75">
-        © {year} {t("copyright")}
+        © {year} {t("copyright")} · Private preview · noindex · test data only
       </Container>
     </footer>
   );

@@ -12,6 +12,8 @@ import { formatMoney } from "@/lib/utils";
 export default async function HostBookingDetail({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireSession();
   if (!session) redirect("/sign-in");
+  const { paymentsVisibleToUsers } = await import("@/lib/mvp");
+  if (!paymentsVisibleToUsers()) redirect("/host/requests");
   const organizer = await prisma.organizerProfile.findUnique({ where: { userId: session.user.id } });
   if (!organizer) redirect("/host");
   const { id } = await params;

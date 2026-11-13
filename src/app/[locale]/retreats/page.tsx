@@ -1,12 +1,19 @@
 import { getTranslations } from "next-intl/server";
 import { Container } from "@/components/ui/container";
 import { RetreatCard } from "@/components/retreats/retreat-card";
-import { publishedCategories, searchRetreats } from "@/lib/catalogue";
+import { FilterForm } from "@/components/retreats/filters";
+import {
+  catalogueQuery,
+  hasActiveFilters,
+  publishedCategories,
+  publishedDestinations,
+  searchRetreats,
+} from "@/lib/catalogue";
 import { Link } from "@/i18n/navigation";
 
 export async function generateMetadata() {
   const t = await getTranslations("retreats");
-  return { title: t("title") };
+  return { title: t("title"), robots: { index: false, follow: false } };
 }
 
 export default async function RetreatsPage({
@@ -16,74 +23,114 @@ export default async function RetreatsPage({
 }) {
   const t = await getTranslations("retreats");
   const filters = await searchParams;
-  const [{ rows, total, page, pageCount }, categories] = await Promise.all([
-    searchRetreats({
-      category: filters.type || filters.category,
-      start: filters.start,
-      guests: filters.guests,
-      sort: filters.sort,
-      page: filters.page,
-    }),
-    publishedCategories(),
-  ]);
+  const catalogueFilters = {
+    type: filters.type || filters.category,
+    category: filters.category,
+    destination: filters.destination,
+    month: filters.month,
+    start: filters.start,
+    end: filters.end,
+    guests: filters.guests,
+    priceMin: filters.priceMin,
+    priceMax: filters.priceMax,
+    durationMin: filters.durationMin,
+    durationMax: filters.durationMax,
+    language: filters.language,
+    sort: filters.sort,
+    page: filters.page,
+  };
+
+  let result: Awaited<ReturnType<typeof searchRetreats>> | null = null;
+  let categories: Awaited<ReturnType<typeof publishedCategories>> = [];
+  let destinations: string[] = [];
+  let errorMessage: string | null = null;
+  try {
+    const [search, cats, dests] = await Promise.all([
+      searchRetreats(catalogueFilters),
+      publishedCategories(),
+      publishedDestinations(),
+    ]);
+    result = search;
+    categories = cats;
+    destinations = dests;
+  } catch {
+    errorMessage = "The catalogue could not be loaded. Try again in a moment.";
+  }
+
+  const query = catalogueQuery(catalogueFilters);
+  const queryString = query.toString();
 
   return (
     <Container className="py-12 sm:py-16">
       <p className="text-xs uppercase tracking-[0.18em] text-orange">Catalogue</p>
       <h1 className="mt-2 font-display text-4xl text-fuchsia">{t("title")}</h1>
       <p className="mt-3 max-w-2xl text-muted">
-        {total} listed {total === 1 ? "retreat" : "retreats"}. Filters use published data only.
+        {result ? `${result.total} published ${result.total === 1 ? "retreat" : "retreats"}.` : null}{" "}
+        Only approved and published listings appear. Filters stay in the URL when you open a retreat.
       </p>
 
-      <form className="mt-8 grid gap-3 rounded-3xl bg-peach p-4 sm:grid-cols-4">
-        <select name="type" defaultValue={filters.type || ""} className="min-h-12 rounded-2xl bg-card px-3">
-          <option value="">All types</option>
-          {categories.map((category) => (
-            <option key={category.slug} value={category.slug}>
-              {category.name}
-            </option>
-          ))}
-        </select>
-        <input
-          type="date"
-          name="start"
-          defaultValue={filters.start}
-          className="min-h-12 rounded-2xl bg-card px-3"
+      <div className="mt-8 grid gap-8 lg:grid-cols-[16rem_1fr]">
+        <FilterForm
+          filters={catalogueFilters}
+          categories={categories}
+          destinations={destinations}
+          variant="sidebar"
         />
-        <input
-          type="number"
-          name="guests"
-          min={1}
-          defaultValue={filters.guests || 1}
-          className="min-h-12 rounded-2xl bg-card px-3"
-        />
-        <button className="min-h-12 rounded-full bg-fuchsia-deep text-white">Filter</button>
-      </form>
-
-      {rows.length ? (
-        <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {rows.map((retreat) => (
-            <RetreatCard key={retreat.id} retreat={retreat} />
-          ))}
-        </div>
-      ) : (
-        <p className="mt-10 rounded-3xl bg-warm px-6 py-12 text-center text-ink">{t("empty")}</p>
-      )}
-
-      {pageCount > 1 ? (
-        <div className="mt-8 flex gap-3">
-          {page > 1 ? (
-            <Link href={`/retreats?page=${page - 1}`} className="text-fuchsia underline">
-              Previous
-            </Link>
+        <div>
+          <FilterForm
+            filters={catalogueFilters}
+            categories={categories}
+            destinations={destinations}
+            variant="panel"
+          />
+          {hasActiveFilters(catalogueFilters) ? (
+            <p className="mt-4 text-sm text-muted">
+              Combined filters are on.{" "}
+              <Link href="/retreats" className="text-fuchsia underline">
+                Reset all
+              </Link>
+            </p>
           ) : null}
-          {page < pageCount ? (
-            <Link href={`/retreats?page=${page + 1}`} className="text-fuchsia underline">
-              Next
-            </Link>
+
+          {errorMessage ? (
+            <p className="mt-10 rounded-3xl bg-warm px-6 py-12 text-center text-ink">{errorMessage}</p>
           ) : null}
+
+          {!errorMessage && result && result.rows.length ? (
+            <div className="mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+              {result.rows.map((retreat) => (
+                <RetreatCard key={retreat.id} retreat={retreat} />
+              ))}
+            </div>
+          ) : null}
+
+          {!errorMessage && result && result.rows.length === 0 ? (
+            <p className="mt-10 rounded-3xl bg-warm px-6 py-12 text-center text-ink">{t("empty")}</p>
+          ) : null}
+
+          {result && result.pageCount > 1 ? (
+            <div className="mt-8 flex gap-3">
+              {result.page > 1 ? (
+                <Link
+                  href={`/retreats?${new URLSearchParams({ ...Object.fromEntries(query), page: String(result.page - 1) })}`}
+                  className="text-fuchsia underline"
+                >
+                  Previous
+                </Link>
+              ) : null}
+              {result.page < result.pageCount ? (
+                <Link
+                  href={`/retreats?${new URLSearchParams({ ...Object.fromEntries(query), page: String(result.page + 1) })}`}
+                  className="text-fuchsia underline"
+                >
+                  Next
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+          {queryString ? <span className="sr-only">Active query {queryString}</span> : null}
         </div>
-      ) : null}
+      </div>
     </Container>
   );
 }

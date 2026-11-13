@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, TextAreaField } from "@/components/ui/field";
 import { ContactToBook } from "@/components/bookings/contact-to-book";
-import { recordEnquiryAction } from "@/actions/bookings";
+import { placeBooking } from "@/actions/bookings";
+import { Link } from "@/i18n/navigation";
 import { formatMoney } from "@/lib/utils";
 import { formatDateRange } from "@/lib/format";
 import { splitTwoShare } from "@/lib/money";
@@ -48,6 +49,8 @@ export function BookingWizard({
   defaultEmail,
   officialEmail,
   windowDays = 30,
+  signedIn = false,
+  bookingMode = "REQUEST",
 }: {
   retreatId: string;
   slug: string;
@@ -58,6 +61,8 @@ export function BookingWizard({
   defaultEmail: string;
   officialEmail: string | null;
   windowDays?: number;
+  signedIn?: boolean;
+  bookingMode?: "REQUEST" | "INSTANT";
 }) {
   const [step, setStep] = useState(1);
   const [editionId, setEditionId] = useState(editions[0]?.id ?? "");
@@ -67,6 +72,7 @@ export function BookingWizard({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [recorded, setRecorded] = useState<string | null>(null);
+  const [bookingHref, setBookingHref] = useState<string | null>(null);
 
   const edition = editions.find((item) => item.id === editionId) ?? editions[0];
   const option = edition?.pricingOptions.find((item) => item.id === optionId) ?? edition?.pricingOptions[0];
@@ -109,13 +115,18 @@ export function BookingWizard({
     data.set("editionId", editionId);
     data.set("pricingOptionId", optionId);
     data.set("guestCount", String(guestCount));
-    const result = await recordEnquiryAction(data);
+    extraIds.forEach((id) => data.append("extraId", id));
+    const result = await placeBooking(data);
     setPending(false);
     if (result.error) {
       setError(result.error);
       return;
     }
-    setRecorded(result.ref ?? "Enquiry recorded");
+    setRecorded(result.ref ?? "Request recorded");
+    if (result.id) {
+      setBookingHref(`/account/bookings/${result.id}`);
+      window.location.assign(`/account/bookings/${result.id}`);
+    }
   }
 
   const steps = ["Dates", "Guests", "Room", "Extras", "Summary", "Contact"];
@@ -229,7 +240,43 @@ export function BookingWizard({
           <Field label="Your name" name="leadName" defaultValue={defaultName} required />
           <Field label="Email" name="leadEmail" type="email" defaultValue={defaultEmail} required />
           <Field label="Phone" name="leadPhone" />
+          {guestCount > 1
+            ? Array.from({ length: guestCount - 1 }, (_, index) => (
+                <Field
+                  key={index}
+                  label={`Guest ${index + 2} name`}
+                  name={`guestName_${index + 2}`}
+                  required
+                />
+              ))
+            : null}
           <TextAreaField label="Message" name="requestMessage" />
+          <label className="flex gap-2 text-sm">
+            <input type="checkbox" name="terms" required />
+            I accept the booking terms. Availability is confirmed separately
+            {bookingMode === "INSTANT" ? " only if spots remain" : ""} and payment is never confirmed by email or a receipt.
+          </label>
+          {signedIn ? null : (
+            <p className="text-sm">
+              <Link href={`/sign-in?next=/retreats/${slug}/book`} className="text-fuchsia underline">
+                Sign in
+              </Link>{" "}
+              to submit this request. Creating an account is required so guest, organizer and admin see the same booking.
+            </p>
+          )}
+          {recorded ? (
+            <p className="text-sm">
+              {recorded} recorded. This is not a confirmed payment.
+              {bookingHref ? (
+                <>
+                  {" "}
+                  <Link href={bookingHref} className="text-fuchsia underline">
+                    Open booking
+                  </Link>
+                </>
+              ) : null}
+            </p>
+          ) : null}
           <ContactToBook
             email={officialEmail}
             title={title}
@@ -238,8 +285,8 @@ export function BookingWizard({
             guests={guestCount}
             room={option?.name}
             windowDays={windowDays}
+            compact
           />
-          {recorded ? <p className="text-sm">{recorded}. Sending email is not a confirmed hold.</p> : null}
         </div>
       ) : null}
 
@@ -256,8 +303,8 @@ export function BookingWizard({
             Continue
           </Button>
         ) : (
-          <Button type="submit" disabled={pending}>
-            {pending ? "Working…" : "Record enquiry"}
+          <Button type="submit" disabled={pending || !signedIn}>
+            {pending ? "Working…" : bookingMode === "INSTANT" ? "Submit booking" : "Submit request"}
           </Button>
         )}
       </div>

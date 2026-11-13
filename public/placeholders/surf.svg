@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Surf retreat placeholder">
+  <rect width="800" height="500" fill="#FFF0E5"/>
+  <rect y="240" width="800" height="260" fill="#FFC49A"/>
+  <path d="M0 310 C120 250 220 370 360 300 C500 230 620 360 800 280 L800 500 L0 500 Z" fill="#E5007D"/>
+  <path d="M0 360 C180 300 300 420 470 340 C620 270 720 390 800 330 L800 500 L0 500 Z" fill="#B80063"/>
+  <circle cx="130" cy="90" r="42" fill="#FF7900"/>
+  <path d="M430 210 L610 250 L470 330 Z" fill="#FFFCF9"/>
+</svg>
