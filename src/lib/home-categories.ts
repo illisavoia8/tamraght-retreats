@@ -11,6 +11,10 @@ export const HOME_CATEGORY_CUBES = [
   { slug: "mindfulness", name: "Mindfulness" },
 ] as const;
 
-export function isSurfYogaType(type?: string) {
-  return type === SURF_YOGA_SLUG;
+export type OfficialCategorySlug = (typeof HOME_CATEGORY_CUBES)[number]["slug"];
+
+export const OFFICIAL_CATEGORY_SLUGS = HOME_CATEGORY_CUBES.map((category) => category.slug);
+
+export function officialCategoryName(slug: string) {
+  return HOME_CATEGORY_CUBES.find((category) => category.slug === slug)?.name ?? slug;
 }

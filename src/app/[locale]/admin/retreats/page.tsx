@@ -13,7 +13,7 @@ export default async function AdminRetreatsPage() {
   const session = await requireAdmin();
   if (!session) redirect("/");
   const retreats = await prisma.retreat.findMany({
-    include: { organizer: true, editions: { orderBy: { startDate: "asc" } } },
+    include: { organizer: true, categories: true, editions: { orderBy: { startDate: "asc" } } },
     orderBy: { updatedAt: "desc" },
   });
 
@@ -27,6 +27,9 @@ export default async function AdminRetreatsPage() {
           <p className="text-sm">
             {retreat.organizer.displayName} · <StatusBadge>{retreat.status}</StatusBadge> · listed{" "}
             {String(retreat.isListed)} · welfare {retreat.animalWelfareStatus}
+            {retreat.categories.length
+              ? ` · ${retreat.categories.map((category) => category.name).join(", ")}`
+              : ""}
           </p>
           <p className="mt-2 text-sm">{retreat.shortDescription}</p>
           <p className="mt-2 text-sm">

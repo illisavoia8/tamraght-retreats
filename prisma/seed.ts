@@ -18,20 +18,21 @@ async function hashPassword(password: string) {
 const prisma = new PrismaClient();
 
 const categories = [
-  { slug: "surf", name: "Surf Retreats", sortOrder: 1 },
-  { slug: "yoga", name: "Yoga Retreats", sortOrder: 2 },
-  { slug: "wellness", name: "Wellness Retreats", sortOrder: 3 },
-  { slug: "fitness", name: "Fitness Retreats", sortOrder: 4 },
-  { slug: "womens", name: "Women's Retreats", sortOrder: 5 },
-  { slug: "creative", name: "Creative Retreats", sortOrder: 6 },
-  { slug: "spiritual", name: "Spiritual Retreats", sortOrder: 7 },
-  { slug: "mindfulness", name: "Mindfulness Retreats", sortOrder: 8 },
-  { slug: "skate", name: "Skate Retreats", sortOrder: 9 },
-  { slug: "culture", name: "Culture Retreats", sortOrder: 10 },
-  { slug: "adventure", name: "Adventure Retreats", sortOrder: 11 },
-  { slug: "digital-detox", name: "Digital Detox", sortOrder: 12 },
-  { slug: "personal-development", name: "Personal Development", sortOrder: 13 },
-  { slug: "mixed", name: "Mixed Retreats", sortOrder: 14 },
+  { slug: "surf", name: "Surf", sortOrder: 1 },
+  { slug: "yoga", name: "Yoga", sortOrder: 2 },
+  { slug: "surf-yoga", name: "Surf & Yoga", sortOrder: 3 },
+  { slug: "wellness", name: "Wellness", sortOrder: 4 },
+  { slug: "fitness", name: "Fitness", sortOrder: 5 },
+  { slug: "creative", name: "Creative", sortOrder: 6 },
+  { slug: "womens", name: "Women's Retreat", sortOrder: 7 },
+  { slug: "mindfulness", name: "Mindfulness", sortOrder: 8 },
+  { slug: "spiritual", name: "Spiritual Retreats", sortOrder: 9 },
+  { slug: "skate", name: "Skate Retreats", sortOrder: 10 },
+  { slug: "culture", name: "Culture Retreats", sortOrder: 11 },
+  { slug: "adventure", name: "Adventure Retreats", sortOrder: 12 },
+  { slug: "digital-detox", name: "Digital Detox", sortOrder: 13 },
+  { slug: "personal-development", name: "Personal Development", sortOrder: 14 },
+  { slug: "mixed", name: "Mixed Retreats", sortOrder: 15 },
 ];
 
 const amenities = [
@@ -95,6 +96,17 @@ async function ensureRetreatImage(
   }
   await prisma.retreatImage.create({
     data: { retreatId, storageKey, role, alt, sortOrder },
+  });
+}
+
+async function ensureCategoryLink(retreatId: string, categoryId?: string | null) {
+  if (!categoryId) return;
+  await prisma.retreat.update({
+    where: { id: retreatId },
+    data: {
+      categoryId,
+      categories: { connect: { id: categoryId } },
+    },
   });
 }
 
@@ -341,6 +353,7 @@ async function main() {
       reviewedById: admin.id,
     },
   });
+  await ensureCategoryLink(retreat.id, yoga?.id);
 
   await prisma.retreatHighlight.deleteMany({ where: { retreatId: retreat.id } });
   await prisma.retreatHighlight.createMany({
@@ -452,6 +465,8 @@ async function main() {
   const skateCat = await prisma.retreatCategory.findUnique({ where: { slug: "skate" } });
   const cultureCat = await prisma.retreatCategory.findUnique({ where: { slug: "culture" } });
   const surfCat = await prisma.retreatCategory.findUnique({ where: { slug: "surf" } });
+  const fitnessCat = await prisma.retreatCategory.findUnique({ where: { slug: "fitness" } });
+  const creativeCat = await prisma.retreatCategory.findUnique({ where: { slug: "creative" } });
 
   const skateStart = new Date();
   skateStart.setUTCDate(skateStart.getUTCDate() + 70);
@@ -474,7 +489,7 @@ async function main() {
     },
     create: {
       organizerId: organizer.id,
-      categoryId: skateCat?.id,
+      categoryId: fitnessCat?.id ?? skateCat?.id,
       slug: "demo-tamraght-skate-week",
       title: "DEMO — Tamraght Skate Week",
       shortDescription: "TEST skate week on Tamraght streets and the Atlantic edge. Demo data only.",
@@ -498,6 +513,8 @@ async function main() {
       reviewedById: admin.id,
     },
   });
+  await ensureCategoryLink(skateRetreat.id, skateCat?.id);
+  await ensureCategoryLink(skateRetreat.id, fitnessCat?.id);
   await prisma.retreatInclusion.deleteMany({ where: { retreatId: skateRetreat.id } });
   await prisma.retreatInclusion.createMany({
     data: [
@@ -572,7 +589,7 @@ async function main() {
     },
     create: {
       organizerId: organizer.id,
-      categoryId: cultureCat?.id,
+      categoryId: creativeCat?.id ?? cultureCat?.id,
       slug: "demo-tamraght-culture-days",
       title: "DEMO — Tamraght Culture Days",
       shortDescription: "TEST culture days in Tamraght village. Demo data only.",
@@ -593,6 +610,8 @@ async function main() {
       reviewedById: admin.id,
     },
   });
+  await ensureCategoryLink(cultureRetreat.id, cultureCat?.id);
+  await ensureCategoryLink(cultureRetreat.id, creativeCat?.id);
   await prisma.retreatInclusion.deleteMany({ where: { retreatId: cultureRetreat.id } });
   await prisma.retreatInclusion.createMany({
     data: [
@@ -676,6 +695,7 @@ async function main() {
       editorialApproved: false,
     },
   });
+  await ensureCategoryLink(pendingListing.id, surfCat?.id);
   await ensureRetreatImage(
     pendingListing.id,
     "COVER",

@@ -84,7 +84,11 @@ async function main() {
   const catalogHtml = await catalog.text();
   record("catalog", catalog.status === 200 && catalogHtml.includes("DEMO — Tamraght Skate Week"), `status ${catalog.status}`);
   record("catalog-hides-unpublished", !catalogHtml.includes("demo-pending-surf-draft"), "pending surf draft not in HTML");
-  record("catalog-skate-culture", catalogHtml.includes("Skate") && catalogHtml.includes("Culture"), "type options present");
+  record(
+    "catalog-official-types",
+    catalogHtml.includes("Surf &amp; Yoga") || catalogHtml.includes("Surf & Yoga"),
+    "official type options present",
+  );
   record(
     "catalog-destination-guests",
     catalogHtml.includes("name=\"destination\"") && catalogHtml.includes("name=\"guests\""),
@@ -92,7 +96,17 @@ async function main() {
   );
   record("catalog-has-photos", catalogHtml.includes("/placeholders/") || catalogHtml.includes("/api/media/"), "listing cards have images");
 
-  const filtered = await fetchPath("/retreats?type=skate&language=English");
+  record(
+    "catalog-hides-legacy-types",
+    !catalogHtml.includes('value="skate"') &&
+      !catalogHtml.includes('value="culture"') &&
+      !catalogHtml.includes("Yoga Retreats") &&
+      !catalogHtml.includes("Skate Retreats") &&
+      !catalogHtml.includes("Culture Retreats"),
+    "legacy Type options absent",
+  );
+
+  const filtered = await fetchPath("/retreats?type=fitness&language=English");
   const filteredHtml = await filtered.text();
   record(
     "combined-filters",
@@ -100,7 +114,7 @@ async function main() {
     `status ${filtered.status}`,
   );
 
-  const empty = await fetchPath("/retreats?type=skate&language=Arabic");
+  const empty = await fetchPath("/retreats?type=fitness&language=Arabic");
   const emptyHtml = await empty.text();
   record(
     "empty-filters",

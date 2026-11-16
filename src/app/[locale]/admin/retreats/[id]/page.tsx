@@ -3,6 +3,7 @@ import { Container } from "@/components/ui/container";
 import { AdminNav } from "@/components/portal/admin-nav";
 import { Button } from "@/components/ui/button";
 import { Field, SelectField, TextAreaField } from "@/components/ui/field";
+import { CategoryCheckboxGroup } from "@/components/retreats/category-checkbox-group";
 import { Panel, StatusBadge } from "@/components/ui/panel";
 import { requireAdmin } from "@/lib/session";
 import { prisma } from "@/lib/db";
@@ -11,6 +12,7 @@ import { addRetreatDate, removeRetreatDate, updateRetreatDate } from "@/actions/
 import { reviewAnimalWelfare } from "@/actions/welfare";
 import { ANIMAL_WELFARE_STATEMENTS } from "@/lib/animal-welfare";
 import { syncExpiredAvailability } from "@/lib/availability";
+import { loadPickerCategories } from "@/lib/retreat-categories";
 
 export default async function AdminRetreatDetailPage({
   params,
@@ -21,19 +23,18 @@ export default async function AdminRetreatDetailPage({
   if (!session) redirect("/");
   await syncExpiredAvailability();
   const { id } = await params;
-  const [retreat, categories] = await Promise.all([
-    prisma.retreat.findUnique({
-      where: { id },
-      include: {
-        organizer: true,
-        inclusions: true,
-        exclusions: true,
-        editions: { orderBy: { startDate: "asc" }, include: { pricingOptions: true } },
-      },
-    }),
-    prisma.retreatCategory.findMany({ orderBy: { sortOrder: "asc" } }),
-  ]);
+  const retreat = await prisma.retreat.findUnique({
+    where: { id },
+    include: {
+      organizer: true,
+      categories: true,
+      inclusions: true,
+      exclusions: true,
+      editions: { orderBy: { startDate: "asc" }, include: { pricingOptions: true } },
+    },
+  });
   if (!retreat) notFound();
+  const pickerCategories = await loadPickerCategories(retreat.categories);
 
   return (
     <Container className="space-y-6 py-12">
@@ -50,14 +51,10 @@ export default async function AdminRetreatDetailPage({
         <Field label="Title" name="title" defaultValue={retreat.title} />
         <TextAreaField label="Short description" name="shortDescription" defaultValue={retreat.shortDescription ?? ""} />
         <TextAreaField label="Full description" name="fullDescription" defaultValue={retreat.fullDescription ?? ""} />
-        <SelectField label="Type" name="categoryId" defaultValue={retreat.categoryId ?? ""}>
-          <option value="">Choose</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </SelectField>
+        <CategoryCheckboxGroup
+          categories={pickerCategories}
+          selectedIds={retreat.categories.map((category) => category.id)}
+        />
         <Field label="Tamraght location" name="locationLabel" defaultValue={retreat.locationLabel} />
         <Field label="Languages (comma)" name="languages" defaultValue={retreat.languages.join(", ")} />
         <Field label="Group size min" name="groupSizeMin" type="number" defaultValue={retreat.groupSizeMin ?? ""} />

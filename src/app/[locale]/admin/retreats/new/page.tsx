@@ -3,16 +3,18 @@ import { Container } from "@/components/ui/container";
 import { AdminNav } from "@/components/portal/admin-nav";
 import { Button } from "@/components/ui/button";
 import { Field, SelectField, TextAreaField } from "@/components/ui/field";
+import { CategoryCheckboxGroup } from "@/components/retreats/category-checkbox-group";
 import { requireAdmin } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { adminCreateRetreat } from "@/actions/mvp-admin";
+import { loadOfficialCategories } from "@/lib/retreat-categories";
 
 export default async function AdminNewRetreatPage() {
   const session = await requireAdmin();
   if (!session) redirect("/");
   const [organizers, categories] = await Promise.all([
     prisma.organizerProfile.findMany({ orderBy: { displayName: "asc" } }),
-    prisma.retreatCategory.findMany({ orderBy: { sortOrder: "asc" } }),
+    loadOfficialCategories(),
   ]);
 
   return (
@@ -31,14 +33,7 @@ export default async function AdminNewRetreatPage() {
         <Field label="Title" name="title" required />
         <TextAreaField label="Short description" name="shortDescription" />
         <TextAreaField label="Full description" name="fullDescription" />
-        <SelectField label="Type" name="categoryId">
-          <option value="">Choose</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </SelectField>
+        <CategoryCheckboxGroup categories={categories} selectedIds={[]} />
         <Field label="Tamraght location" name="locationLabel" defaultValue="Tamraght, Morocco" />
         <Field label="Languages (comma)" name="languages" defaultValue="English" />
         <Button type="submit">Create draft</Button>

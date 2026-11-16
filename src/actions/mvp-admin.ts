@@ -8,6 +8,7 @@ import { writeAudit } from "@/lib/audit";
 import { publishRetreat } from "@/lib/snapshot";
 import { sanitizeOptional, sanitizeText, slugify } from "@/lib/sanitize";
 import { saveUpload } from "@/lib/uploads";
+import { parseCategoryIds, setRetreatCategories } from "@/lib/retreat-categories";
 
 async function admin() {
   const session = await requireAdmin();
@@ -144,6 +145,8 @@ export async function adminCreateRetreat(formData: FormData) {
   const organizer = await prisma.organizerProfile.findUnique({ where: { id: organizerId } });
   if (!organizer) return { error: "Organizer not found" };
   const slug = await uniqueSlug(slugify(title));
+  const categoryIds = parseCategoryIds(formData);
+  if (!categoryIds.length) return { error: "Select at least one category." };
   const retreat = await prisma.retreat.create({
     data: {
       organizerId,
@@ -151,7 +154,6 @@ export async function adminCreateRetreat(formData: FormData) {
       slug,
       shortDescription: sanitizeOptional(formData.get("shortDescription"), 280),
       fullDescription: sanitizeOptional(formData.get("fullDescription"), 12000),
-      categoryId: sanitizeOptional(formData.get("categoryId"), 40),
       locationLabel: sanitizeText(String(formData.get("locationLabel") || "Tamraght, Morocco"), 160),
       languages: String(formData.get("languages") || "English")
         .split(",")
@@ -163,6 +165,8 @@ export async function adminCreateRetreat(formData: FormData) {
       listingFeeExemptReason: "MVP admin-created listing",
     },
   });
+  const assigned = await setRetreatCategories(retreat.id, categoryIds);
+  if ("error" in assigned) return assigned;
   await writeAudit({
     actorId: session.user.id,
     action: "retreat.created_admin",
@@ -194,13 +198,14 @@ export async function adminSaveRetreat(retreatId: string, formData: FormData) {
     .map((line) => sanitizeText(line, 160))
     .filter(Boolean);
 
+  const assigned = await setRetreatCategories(retreatId, parseCategoryIds(formData));
+  if ("error" in assigned) return assigned;
   await prisma.retreat.update({
     where: { id: retreatId },
     data: {
       title,
       shortDescription: sanitizeOptional(formData.get("shortDescription"), 280),
       fullDescription: sanitizeOptional(formData.get("fullDescription"), 12000),
-      categoryId: sanitizeOptional(formData.get("categoryId"), 40),
       locationLabel: sanitizeText(String(formData.get("locationLabel") || "Tamraght, Morocco"), 160),
       languages: String(formData.get("languages") || "")
         .split(",")

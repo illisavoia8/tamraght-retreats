@@ -12,6 +12,7 @@ import { saveUpload } from "@/lib/uploads";
 import { env } from "@/lib/env";
 import { ORGANIZER_COMMERCIAL_AGREEMENT_VERSION } from "@/lib/payments/copy";
 import { ANIMAL_WELFARE_STATEMENTS, ANIMAL_WELFARE_VERSION } from "@/lib/animal-welfare";
+import { parseCategoryIds, setRetreatCategories } from "@/lib/retreat-categories";
 
 export async function submitOrganizerApplication(formData: FormData) {
   const session = await requireSession();
@@ -229,13 +230,16 @@ export async function saveRetreatStep(retreatId: string, step: number, formData:
   if (step === 1) {
     const title = sanitizeText(String(formData.get("title") || ""), 160);
     if (!title) return { error: "Title is required" };
+    const assigned = await setRetreatCategories(retreatId, parseCategoryIds(formData), {
+      preserveNonOfficial: true,
+    });
+    if ("error" in assigned) return assigned;
     await prisma.retreat.update({
       where: { id: retreatId },
       data: {
         title,
         slug: retreat.slug.startsWith("untitled") ? await uniqueSlug(slugify(title)) : retreat.slug,
         shortDescription: sanitizeOptional(formData.get("shortDescription"), 280),
-        categoryId: sanitizeOptional(formData.get("categoryId"), 40),
         locationLabel: sanitizeText(String(formData.get("locationLabel") || "Tamraght, Morocco"), 160),
         languages: String(formData.get("languages") || "en")
           .split(",")
@@ -549,9 +553,12 @@ export async function submitRetreat(retreatId: string) {
   if (!organizer) return { error: "Forbidden" };
   const retreat = await prisma.retreat.findFirst({
     where: { id: retreatId, organizerId: organizer.id },
-    include: { editions: { include: { pricingOptions: true } } },
+    include: { editions: { include: { pricingOptions: true } }, categories: { select: { id: true } } },
   });
   if (!retreat) return { error: "Retreat not found" };
+  if (!retreat.categories.length) {
+    return { error: "Select at least one category." };
+  }
   if (!retreat.editions.length || !retreat.editions[0]?.pricingOptions.length) {
     return { error: "Add at least one departure and price before submitting." };
   }

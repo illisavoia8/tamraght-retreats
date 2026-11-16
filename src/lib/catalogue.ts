@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { availableEditionWhere, syncExpiredAvailability } from "@/lib/availability";
 import { languageAliases } from "@/lib/languages";
-import { isSurfYogaType } from "@/lib/home-categories";
+import { HOME_CATEGORY_CUBES, OFFICIAL_CATEGORY_SLUGS } from "@/lib/home-categories";
 
 export type CatalogueFilters = {
   type?: string;
@@ -86,17 +86,6 @@ function date(value?: string) {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
-function practiceMatch(slug: string): Prisma.RetreatWhereInput {
-  return {
-    OR: [
-      { category: { slug } },
-      { amenities: { some: { amenity: { slug } } } },
-      { title: { contains: slug, mode: "insensitive" } },
-      { shortDescription: { contains: slug, mode: "insensitive" } },
-    ],
-  };
-}
-
 export function listedWhere(): Prisma.RetreatWhereInput {
   return {
     isListed: true,
@@ -143,10 +132,11 @@ export async function searchRetreats(filters: CatalogueFilters) {
   };
 
   const type = filters.type || filters.category;
-  if (isSurfYogaType(type)) {
-    where.AND = [practiceMatch("surf"), practiceMatch("yoga")];
-  } else if (type) {
-    where.category = { slug: type, isActive: true };
+  if (type) {
+    const officialType = (OFFICIAL_CATEGORY_SLUGS as readonly string[]).includes(type)
+      ? type
+      : "__invalid_official_type__";
+    where.categories = { some: { slug: officialType, isActive: true } };
   }
   if (filters.destination) {
     where.locationLabel = { contains: filters.destination, mode: "insensitive" };
@@ -225,6 +215,7 @@ export async function searchRetreats(filters: CatalogueFilters) {
       take: PAGE_SIZE,
       include: {
         category: true,
+        categories: true,
         organizer: true,
         images: { orderBy: { sortOrder: "asc" } },
         inclusions: true,
@@ -246,13 +237,10 @@ export async function searchRetreats(filters: CatalogueFilters) {
 }
 
 export async function publishedCategories() {
-  return prisma.retreatCategory.findMany({
-    where: {
-      isActive: true,
-      retreats: { some: listedWhere() },
-    },
-    orderBy: { sortOrder: "asc" },
-  });
+  return HOME_CATEGORY_CUBES.map((category) => ({
+    slug: category.slug,
+    name: category.name,
+  }));
 }
 
 export async function publishedDestinations() {

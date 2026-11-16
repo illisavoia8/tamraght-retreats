@@ -438,13 +438,14 @@ enum PaymentScheduleKind {
 }
 
 model RetreatCategory {
-  id          String    @id @default(cuid())
-  slug        String    @unique
-  name        String
-  description String?
-  sortOrder   Int       @default(0)
-  isActive    Boolean   @default(true)
-  retreats    Retreat[]
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  name            String
+  description     String?
+  sortOrder       Int       @default(0)
+  isActive        Boolean   @default(true)
+  primaryRetreats Retreat[] @relation("RetreatPrimaryCategory")
+  retreats        Retreat[] @relation("RetreatCategories")
 
   @@map("retreat_categories")
 }
@@ -467,7 +468,8 @@ model Retreat {
   organizerId          String
   organizer            OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Restrict)
   categoryId           String?
-  category             RetreatCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  category             RetreatCategory?  @relation("RetreatPrimaryCategory", fields: [categoryId], references: [id], onDelete: SetNull)
+  categories           RetreatCategory[] @relation("RetreatCategories")
   slug                 String           @unique
   title                String
   shortDescription     String?

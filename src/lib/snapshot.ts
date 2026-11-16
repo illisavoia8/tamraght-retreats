@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 
 export const retreatPublicInclude = {
   category: true,
+  categories: true,
   organizer: { include: { images: { orderBy: { sortOrder: "asc" as const } } } },
   images: { orderBy: { sortOrder: "asc" as const } },
   inclusions: true,

@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { Container } from "@/components/ui/container";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, TextAreaField, SelectField } from "@/components/ui/field";
+import { CategoryCheckboxGroup } from "@/components/retreats/category-checkbox-group";
 import { Panel } from "@/components/ui/panel";
 import { requireSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
@@ -13,6 +14,7 @@ import { formatMoney } from "@/lib/utils";
 import { paymentsVisibleToUsers } from "@/lib/mvp";
 import { HostNav } from "@/components/portal/host-nav";
 import { Link } from "@/i18n/navigation";
+import { loadOfficialCategories } from "@/lib/retreat-categories";
 
 const showPayments = paymentsVisibleToUsers();
 const STEPS = [
@@ -47,6 +49,7 @@ export default async function HostRetreatWizard({
     where: { id, organizerId: organizer.id },
     include: {
       category: true,
+      categories: true,
       highlights: true,
       programDays: { orderBy: { dayNumber: "asc" } },
       rooms: true,
@@ -58,7 +61,7 @@ export default async function HostRetreatWizard({
   });
   if (!retreat) notFound();
   const step = Math.min(9, Math.max(1, Number(query.step || retreat.wizardStep || 1)));
-  const categories = await prisma.retreatCategory.findMany({ orderBy: { sortOrder: "asc" } });
+  const categories = await loadOfficialCategories();
   const listing = await quoteListingFee({
     organizerId: organizer.id,
     retreatId: retreat.id,
@@ -104,14 +107,10 @@ export default async function HostRetreatWizard({
         <form action={saveRetreatStep.bind(null, id, 1)} className="mt-8 space-y-4">
           <Field label="Title" name="title" defaultValue={retreat.title} required />
           <TextAreaField label="Short description" name="shortDescription" defaultValue={retreat.shortDescription ?? ""} />
-          <SelectField label="Category" name="categoryId" defaultValue={retreat.categoryId ?? ""}>
-            <option value="">Choose</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </SelectField>
+          <CategoryCheckboxGroup
+            categories={categories}
+            selectedIds={retreat.categories.map((category) => category.id)}
+          />
           <Field label="Location" name="locationLabel" defaultValue={retreat.locationLabel} />
           <Field label="Languages (comma)" name="languages" defaultValue={retreat.languages.join(",")} />
           <SelectField label="Level" name="level" defaultValue={retreat.level}>
