@@ -5,10 +5,27 @@ import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { getEmailService } from "@/lib/email";
 
+const vercelOrigin = process.env.VERCEL_URL
+  ? `https://${process.env.VERCEL_URL.replace(/^https?:\/\//, "")}`
+  : undefined;
+
+const authOrigins = Array.from(
+  new Set(
+    [
+      env.betterAuthUrl,
+      env.siteUrl,
+      vercelOrigin,
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+    ].filter(Boolean),
+  ),
+);
+
 export const auth = betterAuth({
   appName: env.siteName,
   baseURL: env.betterAuthUrl,
   secret: env.betterAuthSecret,
+  trustedOrigins: authOrigins,
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),

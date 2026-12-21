@@ -1,6 +1,13 @@
 /**
- * Private MVP switches. Payment and public-launch code stays in the tree
- * but must not appear in guest or organizer UI.
+ * Private MVP switches. Flip these (and env) when opening the public site.
+ *
+ * Public launch checklist:
+ * - publicLaunch: true
+ * - noindex: false
+ * - remove PREVIEW_PASSWORD from the host environment
+ * - footer drops "Private preview · noindex · test data only"
+ * - robots.ts allows crawlers; sitemap.ts lists live retreats
+ * - LEGAL_ENTITY_NAME set; RESEND_API_KEY set
  */
 export const MVP = {
   publicLaunch: false,
@@ -11,4 +18,8 @@ export const MVP = {
 
 export function paymentsVisibleToUsers() {
   return MVP.paymentsVisibleToUsers;
+}
+
+export function indexingEnabled() {
+  return MVP.publicLaunch && !MVP.noindex;
 }

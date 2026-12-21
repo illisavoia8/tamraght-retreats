@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { routing } from "@/i18n/routing";
+import { indexingEnabled } from "@/lib/mvp";
 import { siteConfig } from "@/lib/seo";
 import "../globals.css";
 
@@ -31,12 +32,14 @@ export const metadata: Metadata = {
     url: siteConfig.url,
     images: [{ url: "/brand/logo.png", alt: siteConfig.name }],
   },
-  robots: {
-    index: false,
-    follow: false,
-    nocache: true,
-    googleBot: { index: false, follow: false, noimageindex: true },
-  },
+  robots: indexingEnabled()
+    ? { index: true, follow: true }
+    : {
+        index: false,
+        follow: false,
+        nocache: true,
+        googleBot: { index: false, follow: false, noimageindex: true },
+      },
 };
 
 export function generateStaticParams() {

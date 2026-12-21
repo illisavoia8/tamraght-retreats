@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
     "db:up": "docker compose up -d",
@@ -14,6 +14,8 @@
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
+    "postinstall": "prisma generate",
+    "db:provision": "tsx scripts/provision-production.ts",
     "db:studio": "prisma studio",
     "check:commission": "npx tsx scripts/commission-math.ts"
   },

@@ -133,6 +133,11 @@ async function ensureOrganizerImage(
 }
 
 async function main() {
+  if (process.env.VERCEL || process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Demo seed must not run online. Use `npx tsx scripts/provision-production.ts` instead.",
+    );
+  }
   for (const category of categories) {
     await prisma.retreatCategory.upsert({
       where: { slug: category.slug },

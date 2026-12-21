@@ -10,11 +10,22 @@ function requiredInProduction(name: string, fallback?: string) {
   return value ?? "";
 }
 
+function vercelOrigin() {
+  const host = process.env.VERCEL_URL?.replace(/^https?:\/\//, "").trim();
+  return host ? `https://${host}` : undefined;
+}
+
+function publicOrigin() {
+  const configured = optional("NEXT_PUBLIC_SITE_URL") ?? optional("BETTER_AUTH_URL");
+  if (configured && !/localhost|127\.0\.0\.1/i.test(configured)) return configured;
+  return vercelOrigin() ?? configured ?? "http://localhost:3000";
+}
+
 export const env = {
   databaseUrl: optional("DATABASE_URL"),
   betterAuthSecret: requiredInProduction("BETTER_AUTH_SECRET", "dev-only-change-me"),
-  betterAuthUrl: optional("BETTER_AUTH_URL") ?? "http://localhost:3000",
-  siteUrl: optional("NEXT_PUBLIC_SITE_URL") ?? "http://localhost:3000",
+  betterAuthUrl: optional("BETTER_AUTH_URL") ?? publicOrigin(),
+  siteUrl: optional("NEXT_PUBLIC_SITE_URL") ?? publicOrigin(),
   siteName: optional("NEXT_PUBLIC_SITE_NAME") ?? "Tamraght Retreats",
   resendApiKey: optional("RESEND_API_KEY"),
   emailFrom:
@@ -33,6 +44,7 @@ export const env = {
   stripeWebhookSecret: optional("STRIPE_WEBHOOK_SECRET"),
   stripePublishableKey: optional("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"),
   cronSecret: optional("CRON_SECRET"),
+  previewPassword: optional("PREVIEW_PASSWORD"),
 };
 
 export function missingPaymentConfig() {

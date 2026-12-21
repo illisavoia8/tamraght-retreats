@@ -3,6 +3,7 @@ import { Logo } from "@/components/brand/logo";
 import { Container } from "@/components/ui/container";
 import { NewsletterForm } from "@/components/home/newsletter-form";
 import { Link } from "@/i18n/navigation";
+import { MVP } from "@/lib/mvp";
 
 export async function Footer() {
   const t = await getTranslations("footer");
@@ -70,7 +71,8 @@ export async function Footer() {
         </div>
       </Container>
       <Container className="border-t border-white/20 py-6 text-xs text-white/75">
-        © {year} {t("copyright")} · Private preview · noindex · test data only
+        © {year} {t("copyright")}
+        {MVP.publicLaunch ? null : " · Private preview · noindex · test data only"}
       </Container>
     </footer>
   );
